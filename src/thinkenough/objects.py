@@ -1,4 +1,4 @@
-"""Object identification using four short drafts and question-grounded landmarks."""
+"""Object-list permutations, short drafts and the landmark-voting ablation."""
 from collections import Counter
 from dataclasses import replace
 import hashlib
@@ -88,18 +88,21 @@ def object_answer(text, count, cut_off=False):
     return chosen
 
 
-def scouts(runner, sample, names, scan, answer_parser=object_answer):
+def scouts(runner, sample, names, scan, answer_parser=object_answer, *, count=4):
     from transformers import set_seed
     rows = []
     runner.clear_visual()
-    for j in range(4):
+    for j in range(count):
         arm = "direct" if j % 2 == 0 else "no_think"
         seed = seed_for("dst-scout", sample.sample_id, j)
         set_seed(seed)
         start = time.perf_counter()
         question, order = scout_input(sample, names, scan, j)
-        runner.config.generation.max_new_tokens = 512
-        reply = runner.forced_answer(question) if arm == "direct" else runner.generate_cot(question, enable_thinking=False)
+        with decoding(runner, 512):
+            if arm == "direct":
+                reply = runner.forced_answer(question)
+            else:
+                reply = runner.generate_cot(question, enable_thinking=False)
         text = reply.raw_output
         shown = answer_parser(text, len(order), reply.total_generated_token_count >= 512)
         rows.append(dict(mode=arm, seed=seed, order=order, answer=text, shown=shown,

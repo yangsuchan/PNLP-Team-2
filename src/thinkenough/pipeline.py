@@ -3,9 +3,9 @@ from dataclasses import replace
 import hashlib
 import time
 
-from thinkenough.implicit_anchor import decide, evidence
+from thinkenough.implicit import identify
 from thinkenough.inference.spatial_runner import decoding
-from thinkenough.objects import candidates, clue_call, scene_inputs, scouts, seed_for
+from thinkenough.objects import seed_for
 from thinkenough.relationship import direction_draft, geometry, render as render_direction
 from thinkenough.schemas import InferenceSample
 
@@ -50,38 +50,24 @@ def solve(runner, sample, branch, masks):
     started = time.perf_counter()
     runner.clear_visual()
     runner.share_visual = False
-    extra = {}
     if branch == "implicit":
-        runner.share_visual = True
-        names, boxes, coords = scene_inputs(sample, masks)
-        runs = scouts(runner, sample, names, coords)
-        core, expanded, _ = candidates([x["obj"] for x in runs], names, boxes)
-        q = sample.metadata["prompt"]
-        parsed = clue_call(runner,q)
-        signal = evidence(q,parsed["raw"],expanded,names,boxes)
-        pick = decide(expanded, core[0] if core else None, signal, .30)
-        obj = pick["selective"]
-        order = sample.metadata["object_order"]
-        answer = "" if obj is None else f"<OBJ{order.index(obj):03d}>"
-        tokens = sum(x["generated"] for x in runs) + parsed["tokens"]
-        extra = dict(chosen=obj, votes=[x["obj"] for x in runs], reason=pick["reason"])
+        output = identify(runner, sample, masks)
     elif branch == "relationship":
         draft = direction_draft(runner, sample)
         answer = render_direction(sample.metadata["prompt"], draft["fields"])
-        tokens = draft["generated"]
-        extra = dict(method="one_direction_draft_plus_distance", draft=draft["text"],
-                     fields=draft["fields"], unreadable=draft["unreadable"])
+        output = dict(answer=answer, tokens=draft["generated"], method="one_direction_draft_plus_distance",
+                      draft=draft["text"], fields=draft["fields"], unreadable=draft["unreadable"])
     elif branch in ("planning", "general"):
         from transformers import set_seed
 
         set_seed(seed_for(sample.sample_id))
         with decoding(runner, 32768):
-            output = runner.generate_cot(sample)
-        answer, tokens = output.final_answer, output.total_generated_token_count
+            full = runner.generate_cot(sample)
+        output = dict(answer=full.final_answer, tokens=full.total_generated_token_count)
     else:
         raise ValueError(branch)
     runner._torch.cuda.synchronize()
-    return dict(answer=answer, seconds=time.perf_counter()-started, tokens=tokens, **extra)
+    return dict(**output, seconds=time.perf_counter()-started)
 
 
 def answer_one(runner, sample, masks):
