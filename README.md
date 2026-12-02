@@ -1,27 +1,52 @@
 # ThinkEnough
 
-**When can a frozen model stop reasoning about a 3D scene and still answer the question correctly?** ThinkEnough compares general stopping rules with solvers that use the structure of a spatial question. It is a Practical Natural Language Processing project using the SCoT benchmark.
+ThinkEnough uses one frozen Qwen3.5-9B model to answer questions about indoor 3D scenes. The question determines how much reasoning the model uses. Object identification uses short answers and a spatial check, two-object relationships use one direction prediction, and planning uses full reasoning.
 
-## How inference works
+## Method
 
-The model receives a question about an indoor scene. A text-only call to Qwen3.5-9B chooses the type of answer. The same model then uses the question, scene frames, top-down image and object list to answer. Routing is zero-shot.
+The router sees only the original question. A zero-shot prompt asks the model for one letter. The selected solver then receives the question and the scene, including an object list, a top-down image and video frames. [Router prompt and dispatch](src/thinkenough/pipeline.py) · [Object identification](src/thinkenough/objects.py) · [Spatial correction](src/thinkenough/implicit_anchor.py) · [Relationship solver](src/thinkenough/relationship.py)
 
-| Requested output | Solver |
+| Route | How the answer is produced |
 |---|---|
-| Identify an object | Generate four short answers using different object-list orders, vote, then selectively correct the choice using spatial clues. |
-| Describe the relationship between two located objects | Generate one direction draft for the first object relative to the second. Compute distance from the two question coordinates and combine it with the direction. |
-| Propose a plan or evaluate its feasibility | Generate a Full CoT answer with the scene. |
-| General or ambiguous request | Use Full CoT. The relationship path also falls back here when it cannot read two coordinate triples. |
+| Implicit object identification | Alternate Direct and No-think across four shuffled object lists. Map predictions back to the same object IDs, pool votes for overlapping boxes, and change the winner only when landmark evidence clears the correction threshold. |
+| Relationship | Predict the first object's direction relative to the second in one short generation. Compute the Euclidean distance between the two coordinates in the question and return both in a sentence. |
+| Planning | Use full chain-of-thought generation for action, placement and feasibility questions. |
+| General fallback | Use the same full-reasoning path for ambiguous requests, unrecognized router outputs, and Relationship questions without exactly two bracketed coordinate triples such as `[x, y, z]`. |
 
-The router selected the expected path for **299 of 300** original questions. The mixed end-to-end study paused after **111 of 300** original answers. The table below reports completed evaluations of the solvers on their respective tasks. [Router and dispatch](scripts/run_mixed_answers.py) · [Routing prepass](results/routing-prepass.json) · [End-to-end status](results/routing-pause.json)
+## Run on a scene
 
-## Results on matched questions
+Use Python 3.10 or later and a CUDA environment with compatible PyTorch and torchvision builds. The experiments used a 24 GB GPU. From the repository root, install the package and inference dependencies:
 
-Each 9B method was evaluated on the same 100 Implicit questions (27 scenes) and the same 100 Relationship questions (37 scenes). Implicit uses 3D object-box Acc@0.25. Relationship requires both distance within 0.20 m and strict agreement with the natural-language reference direction. Direction was graded automatically.
+```bash
+python -m pip install -e . 'transformers==5.10.2' accelerate huggingface_hub opencv-python-headless
+```
 
-| Method | Implicit correct / 100 | Mean generated tokens | Relationship joint correct / 100 | Mean generated tokens |
+To try the router with a synthetic two-object scene, run the bundled text-only example. The two positions are 5 m apart.
+
+```bash
+python scripts/run_mixed_answers.py infer --input examples/two_objects.jsonl --output outputs/demo
+cat outputs/demo/two_objects.json
+```
+
+For a benchmark question with images and video frames, prepare one SCoT scene and run the same command on its JSONL:
+
+```bash
+python scripts/build_scot_inputs.py --tasks relationship_analysis --per-task 1 \
+  --split final --distance-only --image-dir data/raw/scene_images \
+  --video-dir data/raw/frames_2fps --out data/processed/example.jsonl
+python scripts/run_mixed_answers.py infer \
+  --input data/processed/example.jsonl --output outputs/example
+```
+
+The first command downloads scene assets and constructs the object list. The second takes the prepared JSONL and writes one JSON file per question. Read `gate.route` for the selected path, `output.answer` for the final response, and `gate.tokens` and `output.tokens` for the router and solver costs. The task name in the preparation command selects an example from SCoT. The router receives only its question text.
+
+## Results
+
+Each column uses the same 100 questions across methods. Implicit counts predictions with 3D box IoU of at least 0.25. Relationship requires both distance within 0.20 m and a strict automated direction match against the original natural-language reference. Tokens are mean generated tokens per question, including intermediate answers. The solver rows exclude routing.
+
+| Method | Implicit correct / 100 | Mean tokens | Relationship joint correct / 100 | Mean tokens |
 |---|---:|---:|---:|---:|
-| Task-specific solver described above | 33 | 347.72 | 54 | 12.14 |
+| ThinkEnough solver | 33 | 347.72 | 54 | 12.14 |
 | Fixed cap 2,048 | 29 | 2,006.42 | 27 | 2,128.05 |
 | Fixed cap 4,096 | 36 | 3,685.46 | 36 | 3,992.03 |
 | Fixed cap 6,144 | 37 | 5,034.88 | 49 | 5,436.99 |
@@ -29,35 +54,10 @@ Each 9B method was evaluated on the same 100 Implicit questions (27 scenes) and 
 | Stable 3 | 36 | 2,409.89 | 45 | 5,159.39 |
 | Full CoT | 37 | 9,596.32 | 49 | 8,082.77 |
 
-**Implicit.** Selective correction recovered two additional answers over the four-draft vote. Stable 2 answered one more question correctly than selective correction and used 1,245 tokens per question compared with 348. A separate box-agreement policy that falls back to a calibrated cap got 38 correct at 5,434.57 tokens. [Implicit comparisons](results/implicit-common.json)
+Stable 2 and 3 request an answer every 256 reasoning tokens and stop after two or three consecutive matching answers. Fixed-cap and stability costs were measured by replaying saved prefixes. On 100 additional Relationship questions, the single direction draft produced 35 joint matches, Full CoT produced 45, and a coordinate-axis rule produced 49. These questions share scenes with the first panel.
 
-**Relationship.** The single draft with coordinate distance got 100 distances and 54 directions correct. The 6,144-token cap got 78 distances and 61 directions correct. On the common panel, a CPU-only rule that maps coordinate axes to words got 53 joint answers correct. On 100 additional questions drawn from 33 overlapping scenes, the single draft, CPU rule and Full CoT got 35, 49 and 45 joint answers correct, respectively. [Direction experiments](results/relationship-direction.json)
-
-**Cost.** Fixed caps end reasoning at the threshold if the model has not finished. Stable 2 and Stable 3 request a provisional answer every 256 reasoning tokens. They stop after two or three consecutive identical valid keys, using the object ID for Implicit and the stated distance rounded to 0.1 m for Relationship. The table counts all emitted provisional and final answer tokens and excludes the router call. The baselines replayed saved reasoning prefixes, so online latency was not measured for this comparison. [Protocol](results/spatial-protocol.json) · [Exit counts and component scores](results/spatial-baselines.json)
-
-**Other evaluations.** The 4B comparison uses 100 matched Implicit questions for short-answer methods and 30 for paired Full CoT. Planning uses reference-based, order-balanced comparisons of natural-language answers. [4B short answers](results/implicit-4b-short.json) · [4B and 9B Full comparisons](results/implicit-4b-full.json) · [Planning pilot](results/planning-pilot.json)
-
-## Reproduce the comparison
-
-Run this from the repository root with Python 3.10 or later. It reads the published item scores and prints accuracy, generated tokens and per-question wins and losses against Full CoT.
-
-```bash
-python3 experiments/spatial_cap_stable/compare.py
-```
-
-Each CSV row identifies a question, scene and method. The task-specific solvers appear as `selective` for Implicit and `first_draft` for Relationship. The [execution guide](docs/experiments.md) covers dataset preparation, GPU inference, fixed caps, stability checks, planning and mixed routing. [Per-question scores](results/spatial-items.csv)
-
-| Directory | Contents |
-|---|---|
-| [src/thinkenough/](src/thinkenough/) | Model interface, spatial reasoning, answer parsing and evaluation |
-| [scripts/](scripts/) | Data preparation, inference and study drivers |
-| [configs/](configs/) | Model settings and the fixed rephrased questions |
-| [experiments/spatial_cap_stable/](experiments/spatial_cap_stable/) | GPU reproduction and offline comparison of the five stopping rules |
-| [results/](results/) | Aggregate results, protocols and per-question comparison scores |
-| [tests/](tests/) | Regression tests for inference, stopping rules and scoring |
+In a routing evaluation on the 300 original questions across object identification, relationships and planning, the router selected the expected path for 299. The one error sent a situated planning question to object identification. The mixed end-to-end run paused after saving 111 of 300 answers, so a final mixed-panel accuracy is unavailable.
 
 ## Data and model
 
-The project splits SCoT validation scenes into tuning and final panels. It uses Mask3D object lists, 2 fps scene frames and a top-down image. The main model is frozen Qwen3.5-9B, revision `c202236235762e1c871ad0ccb60c8ee5ba337b9a`, with up to 32,768 generated tokens. The full configuration and decoding parameters are in the repository. [SCoT](https://huggingface.co/datasets/Orange-zZZ/SCoT) · [Scene frames](https://huggingface.co/datasets/nyu-visionx/VSI-Bench) · [Chat-Scene attributes](https://huggingface.co/ZzZZCHS/Chat-Scene) · [Model configuration](configs/pilot.yaml)
-
-Answer cleaning and the free-text scoring prompt are adapted from SCoT. The Answer Accuracy prompts are adapted from RAGAS. [SCoT implementation](https://github.com/WHU-USI3DV/SCoT) · [RAGAS](https://github.com/explodinggradients/ragas)
+The experiments use SCoT validation questions, Chat-Scene Mask3D attributes and scene video frames from VSI-Bench. The model revision and decoding settings are pinned in the configuration. [SCoT](https://huggingface.co/datasets/Orange-zZZ/SCoT) · [Chat-Scene](https://huggingface.co/ZzZZCHS/Chat-Scene) · [VSI-Bench](https://huggingface.co/datasets/nyu-visionx/VSI-Bench) · [Model configuration](configs/pilot.yaml)

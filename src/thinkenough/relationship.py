@@ -1,8 +1,11 @@
-"""Question-bound natural-language directions for the two-object SCoT task."""
+"""Predict the direction in the scene and compute distance from question coordinates."""
+from decimal import Decimal
+from dataclasses import replace
+import math
 import re
 
-from .relationship_joint import geometry
-from .scot import _COORDINATES, _METERS, _is_axis_offset
+from thinkenough.inference.spatial_runner import decoding
+from thinkenough.scot import _COORDINATES
 
 
 VALUES = {
@@ -10,13 +13,21 @@ VALUES = {
     "depth": ("front", "behind", "aligned", "unknown"),
     "vertical": ("above", "below", "level", "unknown"),
 }
-OPPOSITE = dict(left="right", right="left", front="behind", behind="front",
-                above="below", below="above", aligned="aligned", level="level", unknown="unknown")
+
+
 PHRASES = {
     "horizontal": {"left": "to the left of", "right": "to the right of", "aligned": "horizontally aligned with"},
     "depth": {"front": "in front of", "behind": "behind", "aligned": "at the same depth as"},
     "vertical": {"above": "above", "below": "below", "level": "at the same height as"},
 }
+
+
+def geometry(question):
+    points=_COORDINATES.findall(question)
+    if len(points)!=2:
+        raise ValueError("Expected exactly two coordinate triples in the user question")
+    delta=tuple(float(Decimal(a)-Decimal(b)) for a,b in zip(*points))
+    return math.hypot(*delta),delta
 
 
 def entities(question):
@@ -88,15 +99,6 @@ def read_fields(text, keys):
     return fields, unreadable
 
 
-def inverse(fields):
-    return {k: OPPOSITE[v] for k, v in fields.items()}
-
-
-def compare_fields(forward, reverse_canonical):
-    agreed = {k: v for k, v in forward.items() if v != "unknown" and v == reverse_canonical[k]}
-    return agreed, [k for k in VALUES if k not in agreed]
-
-
 def distance_sentence(question):
     d, _ = geometry(question)
     return f"The distance between them is {d:.2f} meters."
@@ -112,35 +114,12 @@ def render(question, fields):
     return distance_sentence(question) + " " + directional
 
 
-SPATIAL = re.compile(r"\b(left|right|front|behind|back(?:ward|wards)?|above|below|under(?:neath)?|over|"
-                     r"higher|lower|top|bottom|same|level|next|beside|adjacent|alongside|near|closer|further|farther|"
-                     r"north\w*|south\w*|east\w*|west\w*|depth|forward\w*|upward\w*|downward\w*|"
-                     r"horizontal\w*|vertical\w*|align\w*|overlap\w*|against|opposite|diagonal\w*)\b", re.I)
-IDENTITY = re.compile(r"(?:\b(?:is (?:an? |the )|corresponds? to|refers? to|identified as)|<OBJ\d+>)", re.I)
-NUMBER_RANGE = re.compile(r"[-+]?\d+(?:\.\d+)?\s*(?:[-–—]|to)\s*$")
-
-
-def repair_distance(question, answer):
-    """Keep the original directional/binding clauses; replace scalar lengths in mixed clauses.
-
-    Bracketed locations and explicitly directional offsets remain verbatim. The renderer cannot
-    add or reverse an object's direction. The rendered output is independently graded again.
-    """
-    d, _ = geometry(question)
-    kept = []
-    for part in re.split(r"(?<=[.!?])\s+|\n+", answer.strip().lstrip(": ")):
-        if not (SPATIAL.search(part) or IDENTITY.search(part)):
-            continue
-        protected = [(m.start(), m.end()) for m in _COORDINATES.finditer(part)]
-        edits = []
-        for m in _METERS.finditer(part):
-            if any(lo <= m.start() < hi for lo, hi in protected) or _is_axis_offset(part, m):
-                continue
-            start = m.start(1)
-            interval = NUMBER_RANGE.search(part[:start])
-            edits.append((interval.start() if interval else start, m.end(1)))
-        for left, right in reversed(edits):
-            part = part[:left] + f"{d:.2f}" + part[right:]
-        kept.append(part)
-    statement = " ".join(kept) or "Their relative direction is undetermined."
-    return distance_sentence(question) + "\n" + statement
+def direction_draft(runner, sample):
+    question = sample.metadata["prompt"]
+    prompt = field_prompt(question, VALUES)
+    item = replace(sample, question=sample.question.replace(question, prompt))
+    with decoding(runner, 72, greedy=True):
+        result = runner.generate_cot(item, enable_thinking=False)
+    fields, unreadable = read_fields(result.raw_output, VALUES)
+    return dict(text=result.raw_output, fields=fields, unreadable=unreadable,
+                generated=result.total_generated_token_count)

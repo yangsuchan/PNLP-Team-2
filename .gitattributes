@@ -1,2 +1,0 @@
-# Preserve the byte-for-byte generator fingerprint in the published protocol.
-experiments/spatial_cap_stable/runner.py whitespace=-blank-at-eof

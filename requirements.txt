@@ -1,7 +1,6 @@
-# Local development (no GPU / no model weights required)
+# Base dependencies
 PyYAML>=6.0
 Pillow>=10.0
-pytest>=8.0
 
 # ---------------------------------------------------------------------------
 # GPU server dependencies (install only after explicit approval)

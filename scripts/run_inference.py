@@ -14,10 +14,8 @@ GPU server (requires approval + transformers/torch):
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import sys
-import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -107,8 +105,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=None,
         help="Optional limit on number of samples",
     )
-    parser.add_argument("--seed-by-sample", action="store_true", help="Use the same per-question RNG seed across study arms and on resume")
-    parser.add_argument("--chunk-text-prefill", action="store_true", help="Prefill long Qwen text tails in bounded chunks")
     return parser.parse_args(argv)
 
 
@@ -146,7 +142,7 @@ def main(argv: list[str] | None = None) -> int:
             InferenceSample(
                 sample_id="builtin_mock_0001",
                 image_path=str(
-                    _REPO_ROOT / "tests" / "fixtures" / "sample_image.png"
+                    _REPO_ROOT / "data" / "samples" / "sample_image.png"
                 ),
                 question="What is in this image? (mock)",
             )
@@ -172,8 +168,6 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     runner = create_runner(config)
-    if config.backend == "qwen3_vl":
-        runner.chunk_text_prefill = args.chunk_text_prefill
     output_dir = config.resolve_path(config.io.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -191,28 +185,19 @@ def main(argv: list[str] | None = None) -> int:
             continue
 
         print(f"[run] {sample.sample_id} ({config.backend}, {args.mode})")
-        if config.backend == "qwen3_vl":
-            runner.load()  # Exclude model loading from per-question wall time.
-            if args.seed_by_sample:
-                from transformers import set_seed
-                config.generation.seed = int(hashlib.sha256(sample.sample_id.encode()).hexdigest()[:8], 16)
-                set_seed(config.generation.seed)
-        started = time.perf_counter()
         if args.mode == "direct":
             result = runner.forced_answer(sample)
         elif args.mode == "no_think":
             result = runner.generate_cot(sample, enable_thinking=False)
         else:
             result = runner.generate_cot(sample)
-        result.metadata["wall_seconds"] = time.perf_counter() - started
         results.append(result)
 
         save_result_json(
             result,
-            per_sample_path.with_suffix(".tmp"),
+            per_sample_path,
             include_token_ids=config.io.save_token_ids,
         )
-        per_sample_path.with_suffix(".tmp").replace(per_sample_path)
         print(
             f"  parse_status={result.parse_status} "
             f"reasoning_tokens={result.reasoning_token_count} "
