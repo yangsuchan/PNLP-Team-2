@@ -17,14 +17,14 @@
 
 ![The question alone goes to a zero-shot router. The selected solver receives the question, object list, top-down image and video frames and returns an object ID, a relationship or a plan.](docs/figures/pipeline.svg)
 
-*Figure 1. Object identification checks whether two short drafts select overlapping 3D boxes. Relationship uses one direction prediction. Planning and General share full reasoning.*
+*Figure 1. Object identification checks whether two short drafts select overlapping 3D boxes. Relationship asks for the direction both ways and re-asks only the disputed axes. Planning and General share full reasoning.*
 
 ## How the method works
 
 | Route | How the answer is produced | Implementation |
 |---|---|---|
 | **I · Object identification** | Generate one Direct and one No-think draft with independently shuffled object IDs. If both identify boxes with 3D IoU ≥ 0.50, return Direct’s choice. Otherwise, answer the original question with a 9,419-token reasoning cap. | [Box agreement and fallback](src/thinkenough/implicit.py) · [Draft generation](src/thinkenough/objects.py) |
-| **R · Relationship** | Predict the first object’s horizontal position, depth and height relative to the second in one scene-conditioned draft. Compute Euclidean distance from the two coordinates and combine it with the readable direction fields. | [Direction prompt and distance](src/thinkenough/relationship.py) |
+| **R · Relationship** | Ask where the first object is relative to the second, and where the second is relative to the first, in two short scene-conditioned drafts of up to 72 tokens each. Flip the second answer and keep each horizontal, depth and height field on which both drafts give the same definite value. Re-ask the remaining fields once, together, with up to 512 reasoning and 72 answer tokens. Compute Euclidean distance from the two coordinates and combine it with the direction fields. | [Direction prompts and distance](src/thinkenough/relationship.py) |
 | **P / G · Planning and general** | Use full chain-of-thought generation for planning, ambiguous requests, unrecognized router outputs and Relationship questions without exactly two readable coordinate triples. | [Router and dispatch](src/thinkenough/pipeline.py) |
 
 <details>
@@ -45,7 +45,7 @@ The table compares solvers on the same **100 Implicit and 100 Relationship quest
 
 | Method | Implicit correct / 100 | Mean tokens | Relationship joint correct / 100 | Mean tokens |
 |---|---:|---:|---:|---:|
-| **ThinkEnough solver** | **38** | **5,434.57** | **54** | **12.14** |
+| **ThinkEnough solver** | **38** | **5,434.57** | **52** | **530.31** |
 | Fixed cap 2,048 | 29 | 2,006.42 | 27 | 2,128.05 |
 | Fixed cap 4,096 | 36 | 3,685.46 | 36 | 3,992.03 |
 | Fixed cap 6,144 | 37 | 5,034.88 | 49 | 5,436.99 |
@@ -53,13 +53,13 @@ The table compares solvers on the same **100 Implicit and 100 Relationship quest
 | Stable 3 | 36 | 2,409.89 | 45 | 5,159.39 |
 | Full CoT | 37 | 9,596.32 | 49 | 8,082.77 |
 
-![Accuracy versus generated-token savings relative to Full CoT. Box agreement with capped fallback scores 38% with 43% savings on Implicit. The one-direction solver scores 54% with 99.8% savings on Relationship.](docs/figures/accuracy-token-savings.png)
+![Accuracy versus generated-token savings relative to Full CoT. Box agreement with capped fallback scores 38% with 43% savings on Implicit. Field-wise direction repair scores 52% with 93.4% savings on Relationship.](docs/figures/accuracy-token-savings.png)
 
 *Figure 2. The stars show the ThinkEnough row on the matched 9B panels (100 questions per task). Savings are measured in generated tokens relative to Full CoT.*
 
 - **Object identification.** The two drafts agreed on 24 questions and triggered capped reasoning on 76. The solver found 38 targets with 43.4% fewer generated tokens than Full CoT (37 targets). Applying the same 9,419-token cap to every question also found 38, at 6,605.32 tokens per question. The 100-question solver figures combine recorded drafts with the recorded fallback only when used. A separate live check covered 12 questions.
 - **Earlier Implicit ablation.** Four-draft voting found 31 targets. Landmark correction raised that to 33 at 347.72 tokens per question. [Landmark correction](src/thinkenough/implicit_anchor.py)
-- **Relationship.** The solver got all 100 distances right and 54 directions right. Full CoT got 83 distances and 61 directions right, with 49 correct on both. On another 100 questions from 33 overlapping scenes, the solver, Full CoT and a coordinate-axis rule got 35, 45 and 49 joint answers correct, respectively. The gain on the first panel did not carry over to these new questions.
+- **Relationship.** The solver got all 100 distances right and 52 directions right, using 530.31 generated tokens per question (93.4% fewer than Full CoT). On 97 questions at least one field was disputed or unclear and triggered the re-ask. Full CoT got 83 distances and 61 directions right, with 49 correct on both. On the same questions, re-asking all three fields scored 48, keeping only the agreed fields scored 36 and a coordinate-axis rule scored 53. On another 100 questions from 33 overlapping scenes, the solver, Full CoT and the coordinate-axis rule got 38, 45 and 49 joint answers correct, respectively. The gain on the first panel did not carry over to these new questions. These figures come from a separate recorded run of the field-wise repair. The routed pipeline (`pipeline.py`) does not call the re-ask step yet, and that runner script is not yet in this repository.
 
 <details>
 <summary><strong>Baseline settings, scoring and matched panels</strong></summary>
@@ -115,7 +115,7 @@ In the output JSON, `gate.route` should be `relationship` and `output.answer` sh
 | Run the released pipeline on a prepared JSONL file | [Inference CLI](scripts/run_mixed_answers.py) · [Example JSONL](examples/two_objects.jsonl) |
 | Follow one question from its router prompt to the returned answer | [Router, dispatch and answer assembly](src/thinkenough/pipeline.py) |
 | Follow the two object drafts, 3D box comparison and capped fallback | [Drafts and ID permutations](src/thinkenough/objects.py) · [Implicit solver](src/thinkenough/implicit.py) |
-| Inspect the one-direction prompt and distance calculation | [Relationship solver](src/thinkenough/relationship.py) |
+| Inspect the direction prompts and distance calculation | [Relationship solver](src/thinkenough/relationship.py) |
 | Build benchmark inputs or inspect the scene split | [SCoT input builder](scripts/build_scot_inputs.py) · [Scene preparation](src/thinkenough/scot.py) |
 | Reuse the model settings or inspect shared visual-prefix caching | [9B configuration](configs/pilot.yaml) · [Spatial runner](src/thinkenough/inference/spatial_runner.py) |
 | Replay Fixed cap or Stable 2/3 and grade the answers | [Baseline runner](scripts/run_spatial_baselines.py) · [Protocol and panel hashes](configs/spatial_baselines.json) |
