@@ -1,48 +1,47 @@
 # ThinkEnough
 
-ThinkEnough uses one frozen Qwen3.5-9B model to answer questions about indoor 3D scenes. The question determines how much reasoning the model uses. Object identification uses short answers and a spatial check, two-object relationships use one direction prediction, and planning uses full reasoning.
+**How much reasoning does a 3D spatial question need?** Given two 3D coordinates, we can compute the distance between them directly. Describing which object is in front of the other still requires a viewpoint. This repository explores how far a frozen vision-language model can get by treating those parts of the question differently.
 
-## Method
+ThinkEnough is a Practical Natural Language Processing course project on indoor scene question answering. It runs one frozen **Qwen3.5-9B** model. A zero-shot prompt chooses a solver from the wording of the question. The same model then uses the scene to identify an object, describe a relationship, or plan an action.
 
-The router sees only the original question. A zero-shot prompt asks the model for one letter. The selected solver then receives the question and the scene, including an object list, a top-down image and video frames. [Router prompt and dispatch](src/thinkenough/pipeline.py) · [Object identification](src/thinkenough/objects.py) · [Spatial correction](src/thinkenough/implicit_anchor.py) · [Relationship solver](src/thinkenough/relationship.py)
+![ThinkEnough pipeline. Only the question enters the zero-shot router. The selected solver receives the question and scene, then returns an object ID, distance and direction, or a free-text answer.](docs/figures/pipeline.svg)
 
-| Route | How the answer is produced |
+*Figure 1. The letters are the router’s outputs. I selects object identification, R selects the relationship solver, and P and G share full reasoning. Each question follows one path.* [Router prompt and dispatch](src/thinkenough/pipeline.py)
+
+## Data and evaluation split
+
+Each benchmark example pairs an English question with an indoor ScanNet scene. The solver receives a list of detected objects, a top-down image and a sequence of video frames. The inputs come from three releases.
+
+| Resource | What we use | Role in the experiment |
+|---|---|---|
+| SCoT | Validation questions and references, top-down scene images and per-scene bounding boxes | Supplies the tasks, scoring references and overhead view. The preparation script uses the box files to align object coordinates to the scan frame. [Dataset](https://huggingface.co/datasets/Orange-zZZ/SCoT) · [Project and source data](https://github.com/WHU-USI3DV/SCoT) |
+| Chat-Scene | ScanNet validation attributes, including Mask3D object names and 3D boxes | Each detected object appears as a displayed ID such as `<OBJ003>`, a name, a center `(x, y, z)` and a size. The annotated boxes also support alignment and scoring. [Attribute files](https://huggingface.co/datasets/ZzZZCHS/Chat-Scene/tree/main/annotations) |
+| VSI-Bench | The ScanNet videos in `scannet.zip` | Supplies the visual walkthrough of each scene. The preparation script samples frames at a target rate of 2 per second. [Video archive](https://huggingface.co/datasets/nyu-visionx/VSI-Bench/blob/main/scannet.zip) |
+
+We split SCoT validation by hashing the **scene ID** into tuning and final sets. All questions about a scene follow it into the same split across tasks. We sample the final panel from scenes with usable coordinate alignment. It contains **300 questions from 54 distinct scenes**. A scene can appear in several rows below. [Input preparation](scripts/build_scot_inputs.py) · [Split and object-list construction](src/thinkenough/scot.py)
+
+| Final-panel task | Questions | Scenes | Requested answer |
+|---|---:|---:|---|
+| Implicit Detection | 100 | 27 | Identify the individual object described by its function, appearance or location. |
+| Relationship Analysis | 100 | 37 | Describe distance and direction between two specified objects. We use questions that ask for distance. |
+| Situated Planning | 50 | 29 | Propose actions given the user’s stated situation and goal. |
+| Unsituated Planning | 50 | 24 | Explain a plan or assess feasibility in the scene. |
+
+## How the method works
+
+The router receives only the original question string. It uses greedy decoding with thinking disabled and a budget of eight generated tokens to return `I`, `R`, `P` or `G`. The caller strips task labels and references before dispatch. The sample ID supplies reproducible solver seeds. All model calls use the same weights, with no additional training. [Router and decoding settings](src/thinkenough/pipeline.py) · [Frozen model revision](https://huggingface.co/Qwen/Qwen3.5-9B/tree/c202236235762e1c871ad0ccb60c8ee5ba337b9a)
+
+| Selected path | What happens after routing |
 |---|---|
-| Implicit object identification | Alternate Direct and No-think across four shuffled object lists. Map predictions back to the same object IDs, pool votes for overlapping boxes, and change the winner only when landmark evidence clears the correction threshold. |
-| Relationship | Predict the first object's direction relative to the second in one short generation. Compute the Euclidean distance between the two coordinates in the question and return both in a sentence. |
-| Planning | Use full chain-of-thought generation for action, placement and feasibility questions. |
-| General fallback | Use the same full-reasoning path for ambiguous requests, unrecognized router outputs, and Relationship questions without exactly two bracketed coordinate triples such as `[x, y, z]`. |
-
-## Run on a scene
-
-Use Python 3.10 or later and a CUDA environment with compatible PyTorch and torchvision builds. The experiments used a 24 GB GPU. From the repository root, install the package and inference dependencies:
-
-```bash
-python -m pip install -e . 'transformers==5.10.2' accelerate huggingface_hub opencv-python-headless
-```
-
-To try the router with a synthetic two-object scene, run the bundled text-only example. The two positions are 5 m apart.
-
-```bash
-python scripts/run_mixed_answers.py infer --input examples/two_objects.jsonl --output outputs/demo
-cat outputs/demo/two_objects.json
-```
-
-For a benchmark question with images and video frames, prepare one SCoT scene and run the same command on its JSONL:
-
-```bash
-python scripts/build_scot_inputs.py --tasks relationship_analysis --per-task 1 \
-  --split final --distance-only --image-dir data/raw/scene_images \
-  --video-dir data/raw/frames_2fps --out data/processed/example.jsonl
-python scripts/run_mixed_answers.py infer \
-  --input data/processed/example.jsonl --output outputs/example
-```
-
-The first command downloads scene assets and constructs the object list. The second takes the prepared JSONL and writes one JSON file per question. Read `gate.route` for the selected path, `output.answer` for the final response, and `gate.tokens` and `output.tokens` for the router and solver costs. The task name in the preparation command selects an example from SCoT. The router receives only its question text.
+| **I · Object identification** | Shuffle the object list four times and alternate Direct and No-think generation. Direct asks for an immediate answer after an answer cue. No-think disables thinking in the chat template. Map each displayed ID back to its physical object, then pool votes for boxes with 3D IoU of at least 0.50. A second, question-only prompt extracts landmarks and spatial clues. A challenger can replace the vote winner when its geometric evidence clears a 0.30 score margin and passes contradiction and tie checks. Return the chosen ID in the original display order. [Short drafts and voting](src/thinkenough/objects.py) · [Landmark checks](src/thinkenough/implicit_anchor.py) |
+| **R · Relationship** | Read the two bracketed coordinate triples in their original order. The model makes **one** scene-conditioned prediction for the first object relative to the second, covering horizontal position, depth and height. Python computes Euclidean distance from the coordinates. A formatter combines the distance and the readable direction fields into a sentence. [Direction prompt, distance and rendering](src/thinkenough/relationship.py) |
+| **P / G · Planning and fallback** | Generate a full chain of thought with up to 32,768 new tokens and return the final answer. Both planning tasks use this path. Ambiguous questions, unrecognized router outputs and R predictions without exactly two readable coordinate triples also reach it. [Dispatch and token budgets](src/thinkenough/pipeline.py) |
 
 ## Results
 
-Each column uses the same 100 questions across methods. Implicit counts predictions with 3D box IoU of at least 0.25. Relationship requires both distance within 0.20 m and a strict automated direction match against the original natural-language reference. Tokens are mean generated tokens per question, including intermediate answers. The solver rows exclude routing.
+**Routing.** The router selected the expected path on **299 of 300** original questions. It routed all 100 Implicit and all 100 Relationship questions correctly. One of the 100 Planning questions went to object identification. The separate mixed end-to-end run paused after 111 saved answers. Its overall answer accuracy is unmeasured.
+
+**Answer quality and cost.** Each row below uses the same 100 Implicit and 100 Relationship questions. Implicit uses Acc@0.25, which counts a predicted box as correct when its 3D intersection over union with the target reaches 0.25. A Relationship answer needs both a distance within 0.20 m and a strict automated direction match against the original reference text. Token counts are per-question means and include intermediate answers. For the ThinkEnough row, we ran each solver directly on its own task and counted its tokens separately from routing.
 
 | Method | Implicit correct / 100 | Mean tokens | Relationship joint correct / 100 | Mean tokens |
 |---|---:|---:|---:|---:|
@@ -54,10 +53,45 @@ Each column uses the same 100 questions across methods. Implicit counts predicti
 | Stable 3 | 36 | 2,409.89 | 45 | 5,159.39 |
 | Full CoT | 37 | 9,596.32 | 49 | 8,082.77 |
 
-Stable 2 and 3 request an answer every 256 reasoning tokens and stop after two or three consecutive matching answers. Fixed-cap and stability costs were measured by replaying saved prefixes. On 100 additional Relationship questions, the single direction draft produced 35 joint matches, Full CoT produced 45, and a coordinate-axis rule produced 49. These questions share scenes with the first panel.
+Fixed caps limit reasoning tokens. Stable 2 and 3 request a provisional answer every 256 reasoning tokens and stop after two or three consecutive matches. The matching key is the object ID for Implicit and the distance rounded to 0.1 m for Relationship. These baselines replay saved prefixes, so the comparison reports generated tokens.
 
-In a routing evaluation on the 300 original questions across object identification, relationships and planning, the router selected the expected path for 299. The one error sent a situated planning question to object identification. The mixed end-to-end run paused after saving 111 of 300 answers, so a final mixed-panel accuracy is unavailable.
+- **Object identification.** Voting alone found 31 target objects. Spatial correction brought the count to 33. Full CoT found 37, at an average of 9,596 tokens compared with 348 for the solver.
+- **Relationship.** The solver got all 100 distances right and 54 directions right. Full CoT got 83 distances and 61 directions right, with 49 correct on both. On another 100 questions from 33 overlapping scenes, the solver, Full CoT and a coordinate-axis rule got 35, 45 and 49 joint answers correct, respectively. The gain on the first panel did not carry over to these new questions.
 
-## Data and model
+## Run an example
 
-The experiments use SCoT validation questions, Chat-Scene Mask3D attributes and scene video frames from VSI-Bench. The model revision and decoding settings are pinned in the configuration. [SCoT](https://huggingface.co/datasets/Orange-zZZ/SCoT) · [Chat-Scene](https://huggingface.co/ZzZZCHS/Chat-Scene) · [VSI-Bench](https://huggingface.co/datasets/nyu-visionx/VSI-Bench) · [Model configuration](configs/pilot.yaml)
+Use Python 3.10 or later in a CUDA environment with compatible PyTorch and torchvision builds. The experiments ran on a 24 GB GPU. The model weights and scene assets are downloaded from their upstream releases and cached locally. [Model configuration](configs/pilot.yaml)
+
+```bash
+python -m pip install -e . 'transformers==5.10.2' accelerate huggingface_hub opencv-python-headless
+```
+
+**Try the text-only example.** The bundled question asks about a chair at `[0, 0, 0.5]` and a table at `[3, 4, 0.5]`. The repository example selects `relationship` and returns a distance of **5.00 meters**. The direction words come from the model. [Example input](examples/two_objects.jsonl)
+
+```bash
+python scripts/run_mixed_answers.py infer --input examples/two_objects.jsonl --output outputs/demo
+cat outputs/demo/two_objects.json
+```
+
+**Try a multimodal SCoT question.** The first command selects an example and prepares its images, frames and object list. The second runs the same question-only router and solver used above. The task filter applies during data preparation.
+
+```bash
+python scripts/build_scot_inputs.py --tasks relationship_analysis --per-task 1 \
+  --split final --distance-only --image-dir data/raw/scene_images \
+  --video-dir data/raw/frames_2fps --out data/processed/example.jsonl
+python scripts/run_mixed_answers.py infer \
+  --input data/processed/example.jsonl --output outputs/example
+```
+
+The CLI writes one JSON file per question. Read `gate.intent` for the classified intent, `gate.route` for the path actually executed, and `output.answer` for the response. Sum `gate.tokens` and `output.tokens` for the generated-token cost of a routed answer.
+
+## Repository guide
+
+| If you want to… | Start here |
+|---|---|
+| Run the released pipeline on a prepared JSONL file | [Inference CLI](scripts/run_mixed_answers.py) · [Example JSONL](examples/two_objects.jsonl) |
+| Follow one question from its router prompt to the returned answer | [Router, dispatch and answer assembly](src/thinkenough/pipeline.py) |
+| Inspect the object vote and the rule that can change it | [Candidate selection](src/thinkenough/objects.py) · [Spatial correction](src/thinkenough/implicit_anchor.py) |
+| Inspect the one-direction prompt and distance calculation | [Relationship solver](src/thinkenough/relationship.py) |
+| Build benchmark inputs or inspect the scene split | [SCoT input builder](scripts/build_scot_inputs.py) · [Scene preparation](src/thinkenough/scot.py) |
+| Reuse the model settings or inspect shared visual-prefix caching | [9B configuration](configs/pilot.yaml) · [Spatial runner](src/thinkenough/inference/spatial_runner.py) |
