@@ -53,6 +53,10 @@ The router receives only the original question string. It uses greedy decoding w
 | Stable 3 | 36 | 2,409.89 | 45 | 5,159.39 |
 | Full CoT | 37 | 9,596.32 | 49 | 8,082.77 |
 
+![Accuracy versus generated-token savings relative to Full CoT. On Implicit, the two-draft variant scores 38% with 43% savings. On Relationship, the one-direction solver scores 54% with 99.8% savings.](docs/figures/accuracy-token-savings.png)
+
+*Figure 2. Accuracy and generated-token savings on the matched 9B panels (100 questions per task). The Implicit star shows the two-draft variant (38/100), which accepts matching boxes and otherwise uses a 9,419-token reasoning cap. The table reports the four-draft vote with spatial correction (33/100). The Relationship star shows the same one-direction solver as the table (54/100).*
+
 Fixed caps limit reasoning tokens. Stable 2 and 3 request a provisional answer every 256 reasoning tokens and stop after two or three consecutive matches. The matching key is the object ID for Implicit and the distance rounded to 0.1 m for Relationship. These baselines replay saved prefixes, so the comparison reports generated tokens.
 
 The baseline runner evaluates **Full CoT, Fixed cap 2,048/4,096/6,144 and Stable 2/3** on the same question and Full trace. For Relationship it also computes the coordinate-axis control. Its `predict` and `grade` stages both take `--input` (a labeled SCoT JSONL) and `--output` (a shared directory). Prediction can generate a fresh Full trace or replay one from `--full-dir`, which takes a directory of `<sample_id>_qwen3_vl.json` records. Grading reads `rows/` and writes per-question scores to `graded/`, including separate distance and direction scores. [Baseline implementation and grading](scripts/run_spatial_baselines.py) · [Published settings and panel hashes](configs/spatial_baselines.json)
