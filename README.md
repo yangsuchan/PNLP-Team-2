@@ -1,12 +1,75 @@
-# ThinkEnough
+<h1 align="center">
+  <img src="docs/figures/thinkenough-banner.svg" width="100%" alt="ThinkEnough — Question-routed reasoning for indoor 3D scenes">
+</h1>
 
-**How much reasoning does a 3D spatial question need?** Given two 3D coordinates, we can compute the distance between them directly. Describing which object is in front of the other still requires a viewpoint. This repository explores how far a frozen vision-language model can get by treating those parts of the question differently.
+<p align="center">
+  <strong>Suchan Yang</strong> &nbsp;·&nbsp; <strong>Seungho Lee</strong><br>
+  <em>Practical Natural Language Processing · Course&nbsp;project</em>
+</p>
 
-ThinkEnough is a Practical Natural Language Processing course project on indoor scene question answering. It runs one frozen **Qwen3.5-9B** model. A zero-shot prompt chooses a solver from the wording of the question. The same model then uses the scene to identify an object, describe a relationship, or plan an action.
+<p align="center">
+  <a href="#overview">Overview</a> · <a href="#how-the-method-works">Method</a> · <a href="#results">Results</a> · <a href="#data-and-evaluation-split">Data</a> · <a href="#run-an-example">Quick&nbsp;start</a> · <a href="#repository-guide">Code</a>
+</p>
 
-![ThinkEnough pipeline. Only the question enters the zero-shot router. The selected solver receives the question and scene, then returns an object ID, distance and direction, or a free-text answer.](docs/figures/pipeline.svg)
+## Overview
 
-*Figure 1. The letters are the router’s outputs. I selects object identification, R selects the relationship solver, and P and G share full reasoning. Each question follows one path.* [Router prompt and dispatch](src/thinkenough/pipeline.py)
+**How much reasoning does a 3D spatial question need?** Two object coordinates determine their distance. Saying which object is in front depends on the viewpoint. ThinkEnough uses a single frozen **Qwen3.5-9B** to read the question, choose a solver and answer with the indoor scene. The router is zero-shot, and all paths share the same model weights.
+
+![The question alone goes to a zero-shot router. The selected solver receives the question, object list, top-down image and video frames and returns an object ID, a relationship or a plan.](docs/figures/pipeline.svg)
+
+*Figure 1. Each question takes one path. Object identification uses short drafts and spatial checks, Relationship uses one direction prediction, and Planning and General share full reasoning.*
+
+## How the method works
+
+| Route | How the answer is produced | Implementation |
+|---|---|---|
+| **I · Object identification** | Ask four times with shuffled object IDs, pool votes for overlapping boxes, then check the leading object against landmarks from the question. Return the ID in the original display order. | [Drafts and voting](src/thinkenough/objects.py) · [Spatial correction](src/thinkenough/implicit_anchor.py) |
+| **R · Relationship** | Predict the first object’s horizontal position, depth and height relative to the second in one scene-conditioned draft. Compute Euclidean distance from the two coordinates and combine it with the readable direction fields. | [Direction prompt and distance](src/thinkenough/relationship.py) |
+| **P / G · Planning and general** | Use full chain-of-thought generation for planning, ambiguous requests, unrecognized router outputs and Relationship questions without exactly two readable coordinate triples. | [Router and dispatch](src/thinkenough/pipeline.py) |
+
+<details>
+<summary><strong>Prompts, decoding and spatial correction</strong></summary>
+
+The router receives the original question string. It uses greedy decoding with thinking disabled and a budget of eight generated tokens to return `I`, `R`, `P` or `G`. The caller strips task labels and references before dispatch. The sample ID supplies reproducible solver seeds. Planning and General allow up to 32,768 new tokens. [Router and decoding settings](src/thinkenough/pipeline.py) · [Frozen model revision](https://huggingface.co/Qwen/Qwen3.5-9B/tree/c202236235762e1c871ad0ccb60c8ee5ba337b9a)
+
+For Implicit, the four drafts alternate Direct (an immediate answer after an answer cue) and No-think (thinking disabled in the chat template). Predictions are mapped back to physical boxes, and boxes with 3D IoU of at least 0.50 are grouped for voting. A second, question-only prompt extracts landmarks. A candidate can replace the vote winner when its geometric evidence clears a 0.30 score margin and passes contradiction and tie checks. [Draft generation](src/thinkenough/objects.py) · [Landmark checks](src/thinkenough/implicit_anchor.py)
+
+</details>
+
+## Results
+
+> [!NOTE]
+> **Routing and answer quality were evaluated separately.** The router chose the expected path for **299/300** questions. The one error sent a Planning question to object identification. The mixed end-to-end run paused after 111 saved answers, so overall routed answer accuracy is unmeasured.
+
+The table compares solvers on the same **100 Implicit and 100 Relationship questions**. Implicit requires a target-box IoU of at least 0.25. Relationship requires both distance within 0.20 m and a strict automated direction match against the reference text. Mean generated tokens include intermediate answers. The ThinkEnough row measures the solver directly and excludes the routing call.
+
+| Method | Implicit correct / 100 | Mean tokens | Relationship joint correct / 100 | Mean tokens |
+|---|---:|---:|---:|---:|
+| ThinkEnough solver | 33 | 347.72 | 54 | 12.14 |
+| Fixed cap 2,048 | 29 | 2,006.42 | 27 | 2,128.05 |
+| Fixed cap 4,096 | 36 | 3,685.46 | 36 | 3,992.03 |
+| Fixed cap 6,144 | 37 | 5,034.88 | 49 | 5,436.99 |
+| Stable 2 | 34 | 1,245.42 | 37 | 3,749.85 |
+| Stable 3 | 36 | 2,409.89 | 45 | 5,159.39 |
+| Full CoT | 37 | 9,596.32 | 49 | 8,082.77 |
+
+![Accuracy versus generated-token savings relative to Full CoT. On Implicit, the two-draft variant scores 38% with 43% savings. On Relationship, the one-direction solver scores 54% with 99.8% savings.](docs/figures/accuracy-token-savings.png)
+
+*Figure 2. Accuracy and generated-token savings on the matched 9B panels (100 questions per task). The Implicit star shows the two-draft variant (38/100), which accepts matching boxes and otherwise uses a 9,419-token reasoning cap. The table reports the four-draft vote with spatial correction (33/100). The Relationship star shows the same one-direction solver as the table (54/100).*
+
+- **Object identification.** Voting alone found 31 target objects. Spatial correction brought the count to 33. Full CoT found 37, at an average of 9,596 tokens compared with 348 for the solver.
+- **Relationship.** The solver got all 100 distances right and 54 directions right. Full CoT got 83 distances and 61 directions right, with 49 correct on both. On another 100 questions from 33 overlapping scenes, the solver, Full CoT and a coordinate-axis rule got 35, 45 and 49 joint answers correct, respectively. The gain on the first panel did not carry over to these new questions.
+
+<details>
+<summary><strong>Baseline settings, scoring and matched panels</strong></summary>
+
+Fixed caps limit reasoning tokens. Stable 2 and 3 request a provisional answer every 256 reasoning tokens and stop after two or three consecutive matches. The matching key is the object ID for Implicit and the distance rounded to 0.1 m for Relationship. These baselines replay saved prefixes, so the comparison reports generated tokens.
+
+The baseline runner evaluates **Full CoT, Fixed cap 2,048/4,096/6,144 and Stable 2/3** on the same question and Full trace. For Relationship it also computes the coordinate-axis control. Its `predict` and `grade` stages both take `--input` (a labeled SCoT JSONL) and `--output` (a shared directory). Prediction can generate a fresh Full trace or replay one from `--full-dir`, which takes a directory of `<sample_id>_qwen3_vl.json` records. Grading reads `rows/` and writes per-question scores to `graded/`, including separate distance and direction scores. [Baseline implementation and grading](scripts/run_spatial_baselines.py) · [Published settings and panel hashes](configs/spatial_baselines.json)
+
+To prepare a panel matching the comparison, use the input builder with one task at a time, the final split, 100 questions, seed 1234 and `--mixed-order`. Use `--video-dir data/raw/frames_2fps` and `--image-dir data/raw/scene_images` for both tasks, and `--distance-only` for Relationship. The protocol records the SHA-256 of each prepared JSONL. Relationship grading uses the text-only direction rubric with the pinned 4-bit Gemma judge and requires the `bitsandbytes` package. [Input builder](scripts/build_scot_inputs.py) · [Judge and model revision](scripts/judge_answers.py)
+
+</details>
 
 ## Data and evaluation split
 
@@ -27,45 +90,6 @@ We split SCoT validation by hashing the **scene ID** into tuning and final sets.
 | Situated Planning | 50 | 29 | Propose actions given the user’s stated situation and goal. |
 | Unsituated Planning | 50 | 24 | Explain a plan or assess feasibility in the scene. |
 
-## How the method works
-
-The router receives only the original question string. It uses greedy decoding with thinking disabled and a budget of eight generated tokens to return `I`, `R`, `P` or `G`. The caller strips task labels and references before dispatch. The sample ID supplies reproducible solver seeds. All model calls use the same weights, with no additional training. [Router and decoding settings](src/thinkenough/pipeline.py) · [Frozen model revision](https://huggingface.co/Qwen/Qwen3.5-9B/tree/c202236235762e1c871ad0ccb60c8ee5ba337b9a)
-
-| Selected path | What happens after routing |
-|---|---|
-| **I · Object identification** | Shuffle the object list four times and alternate Direct and No-think generation. Direct asks for an immediate answer after an answer cue. No-think disables thinking in the chat template. Map each displayed ID back to its physical object, then pool votes for boxes with 3D IoU of at least 0.50. A second, question-only prompt extracts landmarks and spatial clues. A challenger can replace the vote winner when its geometric evidence clears a 0.30 score margin and passes contradiction and tie checks. Return the chosen ID in the original display order. [Short drafts and voting](src/thinkenough/objects.py) · [Landmark checks](src/thinkenough/implicit_anchor.py) |
-| **R · Relationship** | Read the two bracketed coordinate triples in their original order. The model makes **one** scene-conditioned prediction for the first object relative to the second, covering horizontal position, depth and height. Python computes Euclidean distance from the coordinates. A formatter combines the distance and the readable direction fields into a sentence. [Direction prompt, distance and rendering](src/thinkenough/relationship.py) |
-| **P / G · Planning and fallback** | Generate a full chain of thought with up to 32,768 new tokens and return the final answer. Both planning tasks use this path. Ambiguous questions, unrecognized router outputs and R predictions without exactly two readable coordinate triples also reach it. [Dispatch and token budgets](src/thinkenough/pipeline.py) |
-
-## Results
-
-**Routing.** The router selected the expected path on **299 of 300** original questions. It routed all 100 Implicit and all 100 Relationship questions correctly. One of the 100 Planning questions went to object identification. The separate mixed end-to-end run paused after 111 saved answers. Its overall answer accuracy is unmeasured.
-
-**Answer quality and cost.** Each row below uses the same 100 Implicit and 100 Relationship questions. Implicit uses Acc@0.25, which counts a predicted box as correct when its 3D intersection over union with the target reaches 0.25. A Relationship answer needs both a distance within 0.20 m and a strict automated direction match against the original reference text. Token counts are per-question means and include intermediate answers. For the ThinkEnough row, we ran each solver directly on its own task and counted its tokens separately from routing.
-
-| Method | Implicit correct / 100 | Mean tokens | Relationship joint correct / 100 | Mean tokens |
-|---|---:|---:|---:|---:|
-| ThinkEnough solver | 33 | 347.72 | 54 | 12.14 |
-| Fixed cap 2,048 | 29 | 2,006.42 | 27 | 2,128.05 |
-| Fixed cap 4,096 | 36 | 3,685.46 | 36 | 3,992.03 |
-| Fixed cap 6,144 | 37 | 5,034.88 | 49 | 5,436.99 |
-| Stable 2 | 34 | 1,245.42 | 37 | 3,749.85 |
-| Stable 3 | 36 | 2,409.89 | 45 | 5,159.39 |
-| Full CoT | 37 | 9,596.32 | 49 | 8,082.77 |
-
-![Accuracy versus generated-token savings relative to Full CoT. On Implicit, the two-draft variant scores 38% with 43% savings. On Relationship, the one-direction solver scores 54% with 99.8% savings.](docs/figures/accuracy-token-savings.png)
-
-*Figure 2. Accuracy and generated-token savings on the matched 9B panels (100 questions per task). The Implicit star shows the two-draft variant (38/100), which accepts matching boxes and otherwise uses a 9,419-token reasoning cap. The table reports the four-draft vote with spatial correction (33/100). The Relationship star shows the same one-direction solver as the table (54/100).*
-
-Fixed caps limit reasoning tokens. Stable 2 and 3 request a provisional answer every 256 reasoning tokens and stop after two or three consecutive matches. The matching key is the object ID for Implicit and the distance rounded to 0.1 m for Relationship. These baselines replay saved prefixes, so the comparison reports generated tokens.
-
-The baseline runner evaluates **Full CoT, Fixed cap 2,048/4,096/6,144 and Stable 2/3** on the same question and Full trace. For Relationship it also computes the coordinate-axis control. Its `predict` and `grade` stages both take `--input` (a labeled SCoT JSONL) and `--output` (a shared directory). Prediction can generate a fresh Full trace or replay one from `--full-dir`, which takes a directory of `<sample_id>_qwen3_vl.json` records. Grading reads `rows/` and writes per-question scores to `graded/`, including separate distance and direction scores. [Baseline implementation and grading](scripts/run_spatial_baselines.py) · [Published settings and panel hashes](configs/spatial_baselines.json)
-
-To prepare a panel matching the comparison, use the input builder with one task at a time, the final split, 100 questions, seed 1234 and `--mixed-order`. Use `--video-dir data/raw/frames_2fps` and `--image-dir data/raw/scene_images` for both tasks, and `--distance-only` for Relationship. The protocol records the SHA-256 of each prepared JSONL. Relationship grading uses the text-only direction rubric with the pinned 4-bit Gemma judge and requires the `bitsandbytes` package. [Input builder](scripts/build_scot_inputs.py) · [Judge and model revision](scripts/judge_answers.py)
-
-- **Object identification.** Voting alone found 31 target objects. Spatial correction brought the count to 33. Full CoT found 37, at an average of 9,596 tokens compared with 348 for the solver.
-- **Relationship.** The solver got all 100 distances right and 54 directions right. Full CoT got 83 distances and 61 directions right, with 49 correct on both. On another 100 questions from 33 overlapping scenes, the solver, Full CoT and a coordinate-axis rule got 35, 45 and 49 joint answers correct, respectively. The gain on the first panel did not carry over to these new questions.
-
 ## Run an example
 
 Use Python 3.10 or later in a CUDA environment with compatible PyTorch and torchvision builds. The experiments ran on a 24 GB GPU. The model weights and scene assets are downloaded from their upstream releases and cached locally. [Model configuration](configs/pilot.yaml)
@@ -85,7 +109,7 @@ In the output JSON, `gate.route` should be `relationship` and `output.answer` sh
 
 ## Repository guide
 
-| If you want to… | Start here |
+| Task | Source |
 |---|---|
 | Run the released pipeline on a prepared JSONL file | [Inference CLI](scripts/run_mixed_answers.py) · [Example JSONL](examples/two_objects.jsonl) |
 | Follow one question from its router prompt to the returned answer | [Router, dispatch and answer assembly](src/thinkenough/pipeline.py) |
@@ -93,3 +117,4 @@ In the output JSON, `gate.route` should be `relationship` and `output.answer` sh
 | Inspect the one-direction prompt and distance calculation | [Relationship solver](src/thinkenough/relationship.py) |
 | Build benchmark inputs or inspect the scene split | [SCoT input builder](scripts/build_scot_inputs.py) · [Scene preparation](src/thinkenough/scot.py) |
 | Reuse the model settings or inspect shared visual-prefix caching | [9B configuration](configs/pilot.yaml) · [Spatial runner](src/thinkenough/inference/spatial_runner.py) |
+| Replay Fixed cap or Stable 2/3 and grade the answers | [Baseline runner](scripts/run_spatial_baselines.py) · [Protocol and panel hashes](configs/spatial_baselines.json) |
