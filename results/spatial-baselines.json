@@ -1,0 +1,114 @@
+{
+  "complete": true,
+  "tasks": {
+    "implicit_detection": {
+      "n": 100,
+      "rooms": 27,
+      "arms": {
+        "cap_2048": {
+          "n": 100,
+          "correct": 29,
+          "mean_tokens": 2006.42,
+          "early_stops": 87,
+          "mean_trial_tokens": 88.05
+        },
+        "cap_4096": {
+          "n": 100,
+          "correct": 36,
+          "mean_tokens": 3685.46,
+          "early_stops": 69,
+          "mean_trial_tokens": 178.52
+        },
+        "cap_6144": {
+          "n": 100,
+          "correct": 37,
+          "mean_tokens": 5034.88,
+          "early_stops": 59,
+          "mean_trial_tokens": 206.18
+        },
+        "stable_2": {
+          "n": 100,
+          "correct": 34,
+          "mean_tokens": 1245.42,
+          "early_stops": 95,
+          "mean_trial_tokens": 201.61
+        },
+        "stable_3": {
+          "n": 100,
+          "correct": 36,
+          "mean_tokens": 2409.89,
+          "early_stops": 91,
+          "mean_trial_tokens": 617.13
+        },
+        "full": {
+          "n": 100,
+          "correct": 37,
+          "mean_tokens": 9596.32,
+          "early_stops": 0,
+          "mean_trial_tokens": 0.0
+        }
+      }
+    },
+    "relationship_analysis": {
+      "n": 100,
+      "rooms": 37,
+      "arms": {
+        "cap_2048": {
+          "n": 100,
+          "correct": 27,
+          "mean_tokens": 2128.05,
+          "early_stops": 93,
+          "mean_trial_tokens": 103.66,
+          "distance_correct": 50,
+          "direction_correct": 46
+        },
+        "cap_4096": {
+          "n": 100,
+          "correct": 36,
+          "mean_tokens": 3992.03,
+          "early_stops": 78,
+          "mean_trial_tokens": 175.45,
+          "distance_correct": 66,
+          "direction_correct": 54
+        },
+        "cap_6144": {
+          "n": 100,
+          "correct": 49,
+          "mean_tokens": 5436.99,
+          "early_stops": 60,
+          "mean_trial_tokens": 132.51,
+          "distance_correct": 78,
+          "direction_correct": 61
+        },
+        "stable_2": {
+          "n": 100,
+          "correct": 37,
+          "mean_tokens": 3749.85,
+          "early_stops": 87,
+          "mean_trial_tokens": 1024.12,
+          "distance_correct": 78,
+          "direction_correct": 51
+        },
+        "stable_3": {
+          "n": 100,
+          "correct": 45,
+          "mean_tokens": 5159.39,
+          "early_stops": 81,
+          "mean_trial_tokens": 1625.28,
+          "distance_correct": 83,
+          "direction_correct": 56
+        },
+        "full": {
+          "n": 100,
+          "correct": 49,
+          "mean_tokens": 8082.77,
+          "early_stops": 0,
+          "mean_trial_tokens": 0.0,
+          "distance_correct": 83,
+          "direction_correct": 61
+        }
+      }
+    }
+  },
+  "cost": "Counts the tokens emitted by each policy; backend prefix replay has no measured online wall time."
+}

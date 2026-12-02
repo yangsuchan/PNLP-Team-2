@@ -1,0 +1,32 @@
+{
+  "model": "Qwen/Qwen3.5-9B",
+  "revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+  "methods": [
+    "cap_2048",
+    "cap_4096",
+    "cap_6144",
+    "stable_2",
+    "stable_3"
+  ],
+  "panels": {
+    "implicit_detection": "69365e300d152461acc17a0439dfeee454dc761ea546fbe9b5c990b259cf446d",
+    "relationship_analysis": "5bbe0a01bb280a68f5c866897c8b3da19a46d7fe1f518637f8db69418467bfbd"
+  },
+  "counts": {
+    "implicit_detection": 100,
+    "relationship_analysis": 100
+  },
+  "check_interval": 256,
+  "answer_trial_limit": 1024,
+  "full_token_budget": 32768,
+  "stable_key": {
+    "implicit_detection": "object ID",
+    "relationship_analysis": "stated distance rounded to 0.1 m"
+  },
+  "stop": "First 2 or 3 consecutive equal, parsed answers. A missing key resets the streak. Use the natural final answer if the stopping rule never fires.",
+  "grading": "Implicit Acc@0.25. Relationship: distance within 0.20 m AND strict direction match against reference prose; show both components.",
+  "cost": "Stop: prefix + all emitted trials the rule uses. No stop: full generation (including final answer) + all trials used. No replay time described as online latency.",
+  "inherited": 85,
+  "runner_sha256": "16ba91c4d528a8741ea8bf6da7bcdf72d195ef789fa5a20b92d2f18cfd18f46c",
+  "driver_sha256": "409c0b2b29a95a5db76524dde07170792fb26f7a1d1066e36f0307195340e278"
+}

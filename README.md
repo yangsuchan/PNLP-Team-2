@@ -1,154 +1,63 @@
 # ThinkEnough
 
-**When can long reasoning stop in 3D spatial question answering?**
+**When can a frozen model stop reasoning about a 3D scene and still answer the question correctly?** ThinkEnough compares general stopping rules with solvers that use the structure of a spatial question. It is a Practical Natural Language Processing project using the SCoT benchmark.
 
-> Can a frozen model's long reasoning about a 3D scene stop early without losing the answer, and how can we tell when?
+## How inference works
 
-ThinkEnough is a course project for **Practical Natural Language Processing**. We keep a reasoning model frozen, cut its reasoning every 256 tokens, ask for an answer at that point, and compare rules that decide when to stop.
+The model receives a question about an indoor scene. A text-only call to Qwen3.5-9B chooses the type of answer. The same model then uses the question, scene frames, top-down image and object list to answer. Routing is zero-shot.
 
-Perception is out of scope. We assume other modules turn a scan into an object list, and we study the spatial reasoning that follows.
-
----
-
-## Data
-
-Questions, references, and splits come from [SCoT](https://huggingface.co/datasets/Orange-zZZ/SCoT) (ICLR 2026). The SCoT validation set is divided in half by scene into a tuning half and a final half. All results so far use the tuning half only.
-
-| Task | Questions | Answer | Metrics |
-|---|---:|---|---|
-| Relationship Analysis | 100 | Distance and direction | Distance within 0.2 m (added by us), ROUGE-L, METEOR, SCoT scores |
-| Implicit Detection | 100 | Object id | Acc@0.25, Acc@0.50 |
-| Situated Planning | 50 | Free text | ROUGE-L, METEOR, SCoT scores |
-| Un-situated Planning | 50 | Free text | ROUGE-L, METEOR, SCoT scores |
-
-Relationship uses only the questions that ask for a distance.
-
-Each question gets the Mask3D object list as text, scene video frames at 2 fps, a top-down scene image, and the question. Scene videos come from [VSI-Bench](https://huggingface.co/datasets/nyu-visionx/VSI-Bench), and object lists from [Chat-Scene](https://huggingface.co/ZzZZCHS/Chat-Scene).
-
-## Model
-
-`Qwen/Qwen3.5-9B`, revision `c202236235762e1c871ad0ccb60c8ee5ba337b9a`, with the model card's settings: temperature 1.0, top_p 0.95, top_k 20, presence_penalty 1.5, and up to 32,768 new tokens. `transformers` has no presence penalty, so we implement it as vLLM does.
-
-## Method
-
-```text
-Object list + video + image + question
-        |
-        v
-Frozen model, in three conditions: direct / thinking off / full thinking
-        |
-        v
-Every 256 reasoning tokens: forced answer + hidden states of all layers
-        |
-        v
-Stopping rules, evaluated on scenes they were not trained on
-```
-
-**Conditions:** `direct` answers right after the cue "Therefore, the answer is". `no_think` turns thinking off. `full` reasons until it finishes.
-
-**Stopping rules:**
-
-- Fixed token caps
-- Answer stability: stop once the forced answer repeats 2 or 3 times
-- First right answer: needs the true answer, so it only bounds accuracy
-- Readiness detector: a linear classifier on the hidden state, its change, and the share of tokens used, following [arXiv 2609.34809](https://arxiv.org/abs/2609.34809)
-- Variants of the detector that read tokens only, hidden states only, or text-based progress
-- Evidence detector: reads whether the forced answer has settled and whether the reasoning so far backs it, with no hidden states
-
-**Free-text grading:** SCoT's scoring prompt on a local judge, `unsloth/gemma-3-27b-it-bnb-4bit`, chosen from [arXiv 2510.09738](https://arxiv.org/abs/2510.09738). Scores are compared only within one judge. The judge also supports the RAGAS Answer Accuracy metric.
-
-## Preliminary results
-
-Tuning half, one seed. These are early numbers, not final results.
-
-| Task | Direct | No think | Full |
-|---|---:|---:|---:|
-| Relationship, distance within 0.2 m | 21% | 22% | 88% |
-| Implicit, Acc@0.25 | 21% | 19% | 31% |
-| Situated, judge mean (1-10) | 4.20 | 7.19 | 8.6 |
-| Un-situated, judge mean (1-10) | 5.64 | 7.37 | 8.8 |
-
-**Known limits of these numbers:**
-
-- They were produced before a fix in `to_scan_frame`, which left object sizes along the original axes. Rerunning Implicit with fixed sizes changed direct and no-think accuracy by less than repeat-run noise (25.5→23.0% and 15.0→12.0%, over two seeds).
-- Implicit varies with the seed: direct gave 21% and 30%, and no-think 19% and 11%.
-- Implicit uses a wider id parser than SCoT's evaluator, which gives 15%, 8%, and 19%.
-- Answer parsers were corrected after results were seen. They never read the correct answer.
-- The judge is not validated against human grading.
-
-## Setup
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-PYTHONPATH=src pytest tests/ -q
-```
-
-This needs no GPU. To check the pipeline without model weights:
-
-```bash
-python scripts/run_inference.py --config configs/inference_default.yaml --backend mock
-```
-
-A real run needs a 24 GB GPU and the server dependencies listed in `requirements.txt`. METEOR needs Java.
-
-## Running an experiment
-
-```bash
-# Build inputs (downloads SCoT data, frames, and scene images)
-python scripts/build_scot_inputs.py --tasks implicit_detection --per-task 100 --mixed-order \
-  --video-dir data/raw/frames_2fps --image-dir data/raw/scene_images --out data/processed/implicit.jsonl
-
-# Three conditions
-for mode in direct no_think full; do
-  python scripts/run_inference.py --config configs/pilot.yaml --mode $mode --max-new-tokens 32768 \
-    --input data/processed/implicit.jsonl --output-dir outputs/implicit/$mode
-done
-
-# Forced answers and hidden states along the full reasoning
-python scripts/collect_checkpoints.py --config configs/pilot.yaml --input data/processed/implicit.jsonl \
-  --runs outputs/implicit/full --output-dir outputs/implicit/checkpoints
-
-# Stopping rules and detectors
-python scripts/analyze_checkpoints.py --collected outputs/implicit/checkpoints --runs outputs/implicit/full \
-  --detector --folds 5 --strengths 0.0001 0.001 0.01 0.1 1 --out outputs/implicit/stopping.json
-```
-
-For Relationship, add `--distance-only` when building inputs. For Planning, grade the answers and use the scores as labels:
-
-```bash
-python scripts/judge_answers.py --runs outputs/planning --out outputs/planning/judge.jsonl
-python scripts/judge_answers.py --runs outputs/planning --forced outputs/planning/checkpoints/checkpoints.jsonl \
-  --out outputs/planning/judge_forced.jsonl
-python scripts/analyze_checkpoints.py --collected outputs/planning/checkpoints --runs outputs/planning/full \
-  --official-labels outputs/planning/judge_forced.jsonl --margin 1 --score-drop 1 \
-  --detector --folds 5 --strengths 0.0001 0.001 0.01 0.1 1 --out outputs/planning/stopping.json
-```
-
-To compare rules with thresholds picked from all training questions, including the evidence detector and forced-answer costs:
-
-```bash
-python scripts/compare_stopping_rules.py --collected outputs/implicit/checkpoints --runs outputs/implicit/full \
-  --task implicit_detection --report outputs/implicit/stopping.json --out outputs/implicit/comparison.json
-```
-
-Runs resume from where they stopped. Use a new output folder when you change the question count.
-
-## Repository
-
-| Path | Purpose |
+| Requested output | Solver |
 |---|---|
-| `src/thinkenough/scot.py` | SCoT tasks, inputs, answer parsing, metrics |
-| `src/thinkenough/inference/` | Model runners, including forced answers along a reasoning trace |
-| `src/thinkenough/checkpoints.py` | Stopping rules and paired comparisons |
-| `src/thinkenough/detector.py` | Readiness detector and scene-separated evaluation |
-| `src/thinkenough/claims.py` | Checks spatial claims in reasoning against the object list |
-| `src/thinkenough/evidence.py` | Features from the forced answer and the reasoning so far |
-| `src/thinkenough/judge.py` | Scoring prompts for free-text answers |
-| `scripts/` | Command-line steps above |
-| `configs/pilot.yaml` | Settings for the experiments |
+| Identify an object | Generate four short answers using different object-list orders, vote, then selectively correct the choice using spatial clues. |
+| Describe the relationship between two located objects | Generate one direction draft for the first object relative to the second. Compute distance from the two question coordinates and combine it with the direction. |
+| Propose a plan or evaluate its feasibility | Generate a Full CoT answer with the scene. |
+| General or ambiguous request | Use Full CoT. The relationship path also falls back here when it cannot read two coordinate triples. |
 
-## Credits
+The router selected the expected path for **299 of 300** original questions. The mixed end-to-end study paused after **111 of 300** original answers. The table below reports completed evaluations of the solvers on their respective tasks. [Router and dispatch](scripts/run_mixed_answers.py) · [Routing prepass](results/routing-prepass.json) · [End-to-end status](results/routing-pause.json)
 
-Answer cleaning and the scoring prompt come from [SCoT](https://github.com/WHU-USI3DV/SCoT). The Answer Accuracy prompts come from [RAGAS](https://github.com/explodinggradients/ragas).
+## Results on matched questions
+
+Each 9B method was evaluated on the same 100 Implicit questions (27 scenes) and the same 100 Relationship questions (37 scenes). Implicit uses 3D object-box Acc@0.25. Relationship requires both distance within 0.20 m and strict agreement with the natural-language reference direction. Direction was graded automatically.
+
+| Method | Implicit correct / 100 | Mean generated tokens | Relationship joint correct / 100 | Mean generated tokens |
+|---|---:|---:|---:|---:|
+| Task-specific solver described above | 33 | 347.72 | 54 | 12.14 |
+| Fixed cap 2,048 | 29 | 2,006.42 | 27 | 2,128.05 |
+| Fixed cap 4,096 | 36 | 3,685.46 | 36 | 3,992.03 |
+| Fixed cap 6,144 | 37 | 5,034.88 | 49 | 5,436.99 |
+| Stable 2 | 34 | 1,245.42 | 37 | 3,749.85 |
+| Stable 3 | 36 | 2,409.89 | 45 | 5,159.39 |
+| Full CoT | 37 | 9,596.32 | 49 | 8,082.77 |
+
+**Implicit.** Selective correction recovered two additional answers over the four-draft vote. Stable 2 answered one more question correctly than selective correction and used 1,245 tokens per question compared with 348. A separate box-agreement policy that falls back to a calibrated cap got 38 correct at 5,434.57 tokens. [Implicit comparisons](results/implicit-common.json)
+
+**Relationship.** The single draft with coordinate distance got 100 distances and 54 directions correct. The 6,144-token cap got 78 distances and 61 directions correct. On the common panel, a CPU-only rule that maps coordinate axes to words got 53 joint answers correct. On 100 additional questions drawn from 33 overlapping scenes, the single draft, CPU rule and Full CoT got 35, 49 and 45 joint answers correct, respectively. [Direction experiments](results/relationship-direction.json)
+
+**Cost.** Fixed caps end reasoning at the threshold if the model has not finished. Stable 2 and Stable 3 request a provisional answer every 256 reasoning tokens. They stop after two or three consecutive identical valid keys, using the object ID for Implicit and the stated distance rounded to 0.1 m for Relationship. The table counts all emitted provisional and final answer tokens and excludes the router call. The baselines replayed saved reasoning prefixes, so online latency was not measured for this comparison. [Protocol](results/spatial-protocol.json) · [Exit counts and component scores](results/spatial-baselines.json)
+
+**Other evaluations.** The 4B comparison uses 100 matched Implicit questions for short-answer methods and 30 for paired Full CoT. Planning uses reference-based, order-balanced comparisons of natural-language answers. [4B short answers](results/implicit-4b-short.json) · [4B and 9B Full comparisons](results/implicit-4b-full.json) · [Planning pilot](results/planning-pilot.json)
+
+## Reproduce the comparison
+
+Run this from the repository root with Python 3.10 or later. It reads the published item scores and prints accuracy, generated tokens and per-question wins and losses against Full CoT.
+
+```bash
+python3 experiments/spatial_cap_stable/compare.py
+```
+
+Each CSV row identifies a question, scene and method. The task-specific solvers appear as `selective` for Implicit and `first_draft` for Relationship. The [execution guide](docs/experiments.md) covers dataset preparation, GPU inference, fixed caps, stability checks, planning and mixed routing. [Per-question scores](results/spatial-items.csv)
+
+| Directory | Contents |
+|---|---|
+| [src/thinkenough/](src/thinkenough/) | Model interface, spatial reasoning, answer parsing and evaluation |
+| [scripts/](scripts/) | Data preparation, inference and study drivers |
+| [configs/](configs/) | Model settings and the fixed rephrased questions |
+| [experiments/spatial_cap_stable/](experiments/spatial_cap_stable/) | GPU reproduction and offline comparison of the five stopping rules |
+| [results/](results/) | Aggregate results, protocols and per-question comparison scores |
+| [tests/](tests/) | Regression tests for inference, stopping rules and scoring |
+
+## Data and model
+
+The project splits SCoT validation scenes into tuning and final panels. It uses Mask3D object lists, 2 fps scene frames and a top-down image. The main model is frozen Qwen3.5-9B, revision `c202236235762e1c871ad0ccb60c8ee5ba337b9a`, with up to 32,768 generated tokens. The full configuration and decoding parameters are in the repository. [SCoT](https://huggingface.co/datasets/Orange-zZZ/SCoT) · [Scene frames](https://huggingface.co/datasets/nyu-visionx/VSI-Bench) · [Chat-Scene attributes](https://huggingface.co/ZzZZCHS/Chat-Scene) · [Model configuration](configs/pilot.yaml)
+
+Answer cleaning and the free-text scoring prompt are adapted from SCoT. The Answer Accuracy prompts are adapted from RAGAS. [SCoT implementation](https://github.com/WHU-USI3DV/SCoT) · [RAGAS](https://github.com/explodinggradients/ragas)

@@ -1,0 +1,13 @@
+{
+  "eager": false,
+  "memory": [
+    "off",
+    "mtp1",
+    "mtp2",
+    "ngram"
+  ],
+  "verified": [
+    "off"
+  ],
+  "context": 54926
+}

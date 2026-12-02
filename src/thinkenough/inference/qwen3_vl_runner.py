@@ -72,6 +72,7 @@ class Qwen3VLRunner:
         self.model = None
         self.processor = None
         self._loaded = False
+        self.chunk_text_prefill = False
 
     def load(self) -> None:
         """Load processor and model weights.
@@ -183,11 +184,44 @@ class Qwen3VLRunner:
             )
         return inputs.to(self.model.device), image_ref
 
-    def _generate(self, inputs: Any) -> tuple[list[int], list[int], float, dict[str, Any]]:
+    def _prefill_text_tail(self, inputs: Any, chunk_size: int = 512) -> Any:
+        """Cache the full visual span together, then prefill the text in bounded chunks.
+
+        Leave the last token for generate (or the last-token hidden-state forward).
+        Samples are unpadded single conversations. Keeping every visual token in the
+        first pass lets Qwen compute its own multimodal position offsets once.
+        """
+        ids = inputs["input_ids"]
+        length = ids.shape[1]
+        if not self.chunk_text_prefill or "past_key_values" in inputs or length <= 2 * chunk_size:
+            return inputs
+        types = inputs.get("mm_token_type_ids")
+        if types is None and ("pixel_values" in inputs or "pixel_values_videos" in inputs):
+            return inputs
+        first = chunk_size
+        if types is not None:
+            media = types[0].nonzero()
+            if media.numel():
+                first = max(first, int(media[-1].item()) + 1)
+        if first >= length - 1:
+            return inputs
+        initial = dict(inputs)
+        for key in ("input_ids", "attention_mask", "mm_token_type_ids"):
+            if key in initial:
+                initial[key] = initial[key][:, :first]
+        with self._torch.inference_mode():
+            self.model.model.rope_deltas = None
+            cache = self.model.model(**initial, use_cache=True).past_key_values
+            for start in range(first, length - 1, chunk_size):
+                end = min(start + chunk_size, length - 1)
+                self.model.model(input_ids=ids[:, start:end], past_key_values=cache, use_cache=True)
+        return {"input_ids": ids, "attention_mask": inputs["attention_mask"], "past_key_values": cache}
+
+    def _generate(self, inputs: Any, *, max_new_tokens: int | None = None, generated_prefix: int = 0, stopping_criteria: Any = None) -> tuple[list[int], list[int], float, dict[str, Any]]:
         """Run generation; return input ids, new ids, latency, and run metadata."""
         gen_cfg = self.config.generation
         generate_kwargs: dict[str, Any] = {
-            "max_new_tokens": gen_cfg.max_new_tokens,
+            "max_new_tokens": max_new_tokens if max_new_tokens is not None else gen_cfg.max_new_tokens,
             "do_sample": gen_cfg.do_sample,
             "temperature": gen_cfg.temperature,
             "top_p": gen_cfg.top_p,
@@ -198,11 +232,13 @@ class Qwen3VLRunner:
         }
         if gen_cfg.num_beams > 1:
             generate_kwargs["num_beams"] = gen_cfg.num_beams
+        if stopping_criteria is not None:
+            generate_kwargs["stopping_criteria"] = stopping_criteria
         if gen_cfg.presence_penalty:
             from transformers import LogitsProcessorList
 
             generate_kwargs["logits_processor"] = LogitsProcessorList(
-                [PresencePenalty(gen_cfg.presence_penalty, inputs["input_ids"].shape[1])]
+                [PresencePenalty(gen_cfg.presence_penalty, inputs["input_ids"].shape[1] - generated_prefix)]
             )
 
         has_cuda = self._torch.cuda.is_available()
@@ -211,6 +247,7 @@ class Qwen3VLRunner:
 
         started = time.perf_counter()
         with self._torch.inference_mode():
+            inputs = self._prefill_text_tail(inputs)
             generated = self.model.generate(**inputs, **generate_kwargs)
         latency = time.perf_counter() - started
 
@@ -237,6 +274,16 @@ class Qwen3VLRunner:
         ):
             if key in inputs:
                 inputs[key] = torch.cat([inputs[key], values], dim=1)
+
+    def continue_generation(self, sample: InferenceSample, prefix: list[int], limit: int) -> tuple[list[int], bool]:
+        """Generate at most limit new tokens, preserving the original presence-penalty history."""
+        self.load()
+        inputs, _ = self._prepare_inputs(sample)
+        if prefix:
+            self._append_tokens(inputs, prefix)
+        _, tokens, _, _ = self._generate(inputs, max_new_tokens=limit, generated_prefix=len(prefix))
+        eos = self.processor.tokenizer.convert_tokens_to_ids(["<|im_end|>", "<|endoftext|>"])
+        return tokens, bool(tokens and tokens[-1] in eos)
 
     def extract_hidden_state(
         self, sample: InferenceSample, prefix_token_ids: list[int]
@@ -266,11 +313,14 @@ class Qwen3VLRunner:
             tensor = output[0] if isinstance(output, tuple) else output
             states.append(tensor[0, -1].float().cpu())
 
+        inputs = self._prefill_text_tail(inputs)
+        if "past_key_values" in inputs:
+            inputs = {"input_ids": inputs["input_ids"][:, -1:], "past_key_values": inputs["past_key_values"]}
         layers = self.model.model.language_model.layers
         handles = [layer.register_forward_hook(keep_last_token) for layer in layers]
         try:
             with self._torch.inference_mode():
-                outputs = self.model.model(**inputs, use_cache=False)
+                outputs = self.model.model(**inputs, use_cache="past_key_values" in inputs)
         finally:
             for handle in handles:
                 handle.remove()
