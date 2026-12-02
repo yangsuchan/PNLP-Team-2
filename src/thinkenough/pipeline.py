@@ -6,7 +6,7 @@ import time
 from thinkenough.implicit import identify
 from thinkenough.inference.spatial_runner import decoding
 from thinkenough.objects import seed_for
-from thinkenough.relationship import direction_draft, geometry, render as render_direction
+from thinkenough.relationship import field_wise_repair, geometry
 from thinkenough.schemas import InferenceSample
 
 
@@ -53,10 +53,7 @@ def solve(runner, sample, branch, masks):
     if branch == "implicit":
         output = identify(runner, sample, masks)
     elif branch == "relationship":
-        draft = direction_draft(runner, sample)
-        answer = render_direction(sample.metadata["prompt"], draft["fields"])
-        output = dict(answer=answer, tokens=draft["generated"], method="one_direction_draft_plus_distance",
-                      draft=draft["text"], fields=draft["fields"], unreadable=draft["unreadable"])
+        output = field_wise_repair(runner, sample)
     elif branch in ("planning", "general"):
         from transformers import set_seed
 

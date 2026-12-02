@@ -5,6 +5,7 @@ import math
 import re
 
 from thinkenough.inference.spatial_runner import decoding
+from thinkenough.objects import seed_for
 from thinkenough.scot import _COORDINATES
 
 
@@ -14,6 +15,11 @@ VALUES = {
     "vertical": ("above", "below", "level", "unknown"),
 }
 
+OPPOSITE = dict(left="right", right="left", front="behind", behind="front",
+                above="below", below="above", aligned="aligned", level="level", unknown="unknown")
+DRAFT_LIMIT = 72
+REPAIR_THINK_LIMIT = 512
+REPAIR_ANSWER_LIMIT = 72
 
 PHRASES = {
     "horizontal": {"left": "to the left of", "right": "to the right of", "aligned": "horizontally aligned with"},
@@ -114,12 +120,60 @@ def render(question, fields):
     return distance_sentence(question) + " " + directional
 
 
-def direction_draft(runner, sample):
+def _field_request(sample, keys, *, reverse=False, drafts=None):
     question = sample.metadata["prompt"]
-    prompt = field_prompt(question, VALUES)
-    item = replace(sample, question=sample.question.replace(question, prompt))
-    with decoding(runner, 72, greedy=True):
+    prompt = field_prompt(question, keys, reverse=reverse, drafts=drafts)
+    return replace(sample, question=sample.question.replace(question, prompt))
+
+
+def direction_draft(runner, sample, *, reverse=False):
+    item = _field_request(sample, VALUES, reverse=reverse)
+    with decoding(runner, DRAFT_LIMIT, greedy=True):
         result = runner.generate_cot(item, enable_thinking=False)
     fields, unreadable = read_fields(result.raw_output, VALUES)
     return dict(text=result.raw_output, fields=fields, unreadable=unreadable,
                 generated=result.total_generated_token_count)
+
+
+def _repair_fields(runner, sample, keys, drafts):
+    from transformers import StoppingCriteriaList, set_seed
+
+    set_seed(seed_for("field-repair", sample.sample_id))
+    item = _field_request(sample, keys, drafts=drafts)
+    end_think = runner._think_end_token_id()
+    eos = runner.processor.tokenizer.convert_tokens_to_ids(["<|im_end|>", "<|endoftext|>"])
+
+    def end_thinking(input_ids, scores, **kwargs):
+        return input_ids[:, -1].eq(end_think)
+
+    inputs, _ = runner._prepare_inputs(item)
+    _, ids, _, _ = runner._generate(inputs, max_new_tokens=REPAIR_THINK_LIMIT,
+                                     stopping_criteria=StoppingCriteriaList([end_thinking]))
+    del inputs
+    prefix = ids[:-1] if ids and ids[-1] in [end_think, *eos] else ids
+    with decoding(runner, REPAIR_ANSWER_LIMIT, greedy=True):
+        result = runner.forced_answer(item, prefix_token_ids=prefix, answer_cue="")
+    fields, unreadable = read_fields(result.final_answer, keys)
+    return dict(text=result.final_answer, fields=fields, unreadable=unreadable,
+                thinking_tokens=len(ids), answer_tokens=result.total_generated_token_count)
+
+
+def field_wise_repair(runner, sample):
+    """Keep matching axes in A-relative-to-B coordinates and jointly retry the rest once."""
+    forward = direction_draft(runner, sample)
+    reverse = direction_draft(runner, sample, reverse=True)
+    canonical = {key: OPPOSITE[value] for key, value in reverse["fields"].items()}
+    fields = {key: value for key, value in forward["fields"].items()
+              if value != "unknown" and value == canonical[key]}
+    disputed = [key for key in VALUES if key not in fields]
+    tokens = forward["generated"] + reverse["generated"]
+    repair = None
+    unreadable = []
+    if disputed:
+        repair = _repair_fields(runner, sample, disputed, [forward["fields"], canonical])
+        fields.update(repair["fields"])
+        tokens += repair["thinking_tokens"] + repair["answer_tokens"]
+        unreadable = repair["unreadable"]
+    return dict(method="field_wise_repair", answer=render(sample.metadata["prompt"], fields),
+                tokens=tokens, fields=fields, unreadable=unreadable, draft=forward["text"],
+                reverse_draft=reverse["text"], disputed=disputed, repair=repair)
