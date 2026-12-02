@@ -61,8 +61,25 @@ The table compares solvers on the same **100 Implicit and 100 Relationship quest
 
 - **Object identification.** The two drafts agreed on 24 questions and triggered capped reasoning on 76. The solver found 38 targets with 43.4% fewer generated tokens than Full CoT (37 targets). Applying the same 9,419-token cap to every question also found 38, at 6,605.32 tokens per question. The 100-question solver figures combine recorded drafts with the recorded fallback only when used. A separate live check covered 12 questions.
 - **Earlier Implicit ablation.** Four-draft voting found 31 targets. Landmark correction raised that to 33 at 347.72 tokens per question. [Landmark correction](src/thinkenough/implicit_anchor.py)
-- **Relationship.** Field-wise repair got all 100 distances right and 52 directions right. It revisited at least one axis on 97 questions and used 93.4% fewer generated tokens than Full CoT. Full got 49 joint answers correct. On a second panel of 100 new questions, with 33 scenes in common, field-wise repair scored 38/100, Full scored 45/100 and a coordinate-axis rule scored 49/100.
-- **Relationship ablations.** On the common and second panels, asking for all three axes again scored 48/100 and 35/100. Using just the forward draft scored 54/100 and 35/100. The 95% scene-bootstrap intervals for the gain from repairing only unresolved axes over rewriting all three included zero on both panels.
+- **Relationship.** On the common 100 questions from 37 scenes, field-wise repair got all 100 distances right and matched the reference direction on 52. The two drafts agreed on every axis for 3 questions. The remaining 97 triggered one repair call each. The solver averaged 530.31 generated tokens per question, 93.4% fewer than Full CoT.
+
+<details>
+<summary><strong>Relationship comparisons on the same 100 questions</strong></summary>
+
+| Method | Distance correct | Distance and direction correct | Mean generated tokens |
+|---|---:|---:|---:|
+| Field-wise repair | 100 | 52 | 530.31 |
+| Rewrite all three axes on disagreement | 100 | 48 | 533.04 |
+| Report only the axes that agree | 100 | 36 | 24.28 |
+| Single forward draft + calculated distance | 100 | 54 | 12.14 |
+| Coordinate-axis rule (CPU) | 100 | 53 | 0.00 |
+| No-thinking | 31 | 13 | 86.25 |
+| No-thinking + calculated distance | 100 | 28 | 86.25 |
+| Full CoT | 83 | 49 | 8,082.77 |
+
+Field-wise repair answered four more questions correctly than rewriting all three axes. The paired 95% interval across scenes for that difference was −2.1 to +9.7 percentage points. The single forward draft had the highest joint score on this panel (54/100).
+
+</details>
 
 <details>
 <summary><strong>Baseline settings, scoring and matched panels</strong></summary>
