@@ -1,0 +1,32 @@
+{
+  "model": "Qwen/Qwen3.5-9B",
+  "revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+  "full_token_budget": 32768,
+  "check_interval": 256,
+  "answer_trial_limit": 1024,
+  "stable_key": {
+    "implicit_detection": "object ID",
+    "relationship_analysis": "stated distance rounded to 0.1 m"
+  },
+  "grading": "Implicit Acc@0.25. Relationship: distance within 0.20 m AND strict direction match against reference prose; show both components.",
+  "cost": "Stop: prefix + all emitted trials the rule uses. No stop: full generation (including final answer) + all trials used. No replay time described as online latency.",
+  "fixed_caps": [
+    2048,
+    4096,
+    6144
+  ],
+  "stable_repeats": [
+    2,
+    3
+  ],
+  "panels": {
+    "implicit_detection": {
+      "questions": 100,
+      "sha256": "69365e300d152461acc17a0439dfeee454dc761ea546fbe9b5c990b259cf446d"
+    },
+    "relationship_analysis": {
+      "questions": 100,
+      "sha256": "5bbe0a01bb280a68f5c866897c8b3da19a46d7fe1f518637f8db69418467bfbd"
+    }
+  }
+}
