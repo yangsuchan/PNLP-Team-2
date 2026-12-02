@@ -332,6 +332,8 @@ class Qwen3VLRunner:
         sample: InferenceSample,
         reasoning_prefix: str = "",
         prefix_token_ids: list[int] | None = None,
+        *,
+        answer_cue: str | None = None,
     ) -> InferenceResult:
         """Answer immediately from a reasoning prefix (AGENTS.md 5.3).
 
@@ -345,6 +347,8 @@ class Qwen3VLRunner:
                 contain later reasoning or the original final answer.
             prefix_token_ids: The same prefix as token ids. Takes priority, so a
                 checkpoint maps exactly onto the original generation.
+            answer_cue: Override the configured cue for this call. An empty
+                string closes thinking without adding prose before the answer.
 
         Returns:
             InferenceResult whose ``final_answer`` is the forced answer.
@@ -361,8 +365,9 @@ class Qwen3VLRunner:
         else:
             reasoning_prefix = self.processor.decode(prefix_token_ids)
         thinking = self.config.thinking
+        cue = thinking.answer_cue if answer_cue is None else answer_cue
         closing = tokenizer(
-            f"\n{thinking.think_end_text}\n\n{thinking.answer_cue}", add_special_tokens=False
+            f"\n{thinking.think_end_text}\n\n{cue}", add_special_tokens=False
         ).input_ids
         self._append_tokens(inputs, list(prefix_token_ids) + closing)
 
