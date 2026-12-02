@@ -15,6 +15,7 @@ venv/
 
 # Local outputs and large artifacts
 outputs/
+/runs/
 *.pt
 *.pth
 *.bin

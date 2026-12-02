@@ -142,7 +142,7 @@ def main(argv: list[str] | None = None) -> int:
             InferenceSample(
                 sample_id="builtin_mock_0001",
                 image_path=str(
-                    _REPO_ROOT / "tests" / "fixtures" / "sample_image.png"
+                    _REPO_ROOT / "data" / "samples" / "sample_image.png"
                 ),
                 question="What is in this image? (mock)",
             )

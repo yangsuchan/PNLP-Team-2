@@ -1,0 +1,277 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="720pt" height="361.44pt" viewBox="0 0 720 361.44" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <title>ThinkEnough inference</title>
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:title>ThinkEnough inference</dc:title>
+    <dc:description>Only the question enters the zero-shot router. The selected solver receives question and scene to identify an object, describe a relationship, or answer with full reasoning.</dc:description>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.11.2, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 361.44
+L 720 361.44
+L 720 0
+L 0 0
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 23.04 65.52
+L 162 65.52
+Q 167.76 65.52 167.76 71.28
+L 167.76 107.28
+Q 167.76 113.04 162 113.04
+L 23.04 113.04
+Q 17.28 113.04 17.28 107.28
+L 17.28 71.28
+Q 17.28 65.52 23.04 65.52
+z
+" clip-path="url(#pb3693d2137)" style="fill: #f4f6f9; stroke: #b4c0c9; stroke-width: 1.1; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 167.76 89.28
+Q 182.16 89.28 195.050654 89.28
+" clip-path="url(#pb3693d2137)" style="fill: none; stroke: #536875; stroke-width: 1.35; stroke-linecap: round"/>
+    <path d="M 190.250654 86.88
+L 195.050654 89.28
+L 190.250654 91.68
+z
+" clip-path="url(#pb3693d2137)" style="fill: #536875; stroke: #536875; stroke-width: 1.35; stroke-linecap: round"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 203.76 65.52
+L 390.96 65.52
+Q 396.72 65.52 396.72 71.28
+L 396.72 107.28
+Q 396.72 113.04 390.96 113.04
+L 203.76 113.04
+Q 198 113.04 198 107.28
+L 198 71.28
+Q 198 65.52 203.76 65.52
+z
+" clip-path="url(#pb3693d2137)" style="fill: #eaf1ff; stroke: #92a9d4; stroke-width: 1.1; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 435.6 65.52
+L 696.96 65.52
+Q 702.72 65.52 702.72 71.28
+L 702.72 107.28
+Q 702.72 113.04 696.96 113.04
+L 435.6 113.04
+Q 429.84 113.04 429.84 107.28
+L 429.84 71.28
+Q 429.84 65.52 435.6 65.52
+z
+" clip-path="url(#pb3693d2137)" style="fill: #f4f6f9; stroke: #b4c0c9; stroke-width: 1.1; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 297.36 113.04
+Q 297.36 123.48 297.36 132.410654
+" clip-path="url(#pb3693d2137)" style="fill: none; stroke: #536875; stroke-width: 1.35; stroke-linecap: round"/>
+    <path d="M 299.76 127.610654
+L 297.36 132.410654
+L 294.96 127.610654
+z
+" clip-path="url(#pb3693d2137)" style="fill: #536875; stroke: #536875; stroke-width: 1.35; stroke-linecap: round"/>
+   </g>
+   <g id="patch_7">
+    <path d="M 566.64 113.04
+Q 566.64 123.48 566.64 132.410654
+" clip-path="url(#pb3693d2137)" style="fill: none; stroke: #536875; stroke-width: 1.35; stroke-linecap: round"/>
+    <path d="M 569.04 127.610654
+L 566.64 132.410654
+L 564.24 127.610654
+z
+" clip-path="url(#pb3693d2137)" style="fill: #536875; stroke: #536875; stroke-width: 1.35; stroke-linecap: round"/>
+   </g>
+   <g id="patch_8">
+    <path d="M 23.04 136.08
+L 696.96 136.08
+Q 702.72 136.08 702.72 141.84
+L 702.72 164.16
+Q 702.72 169.92 696.96 169.92
+L 23.04 169.92
+Q 17.28 169.92 17.28 164.16
+L 17.28 141.84
+Q 17.28 136.08 23.04 136.08
+z
+" clip-path="url(#pb3693d2137)" style="fill: #e8eff3; stroke: #a7b8c4; stroke-width: 1.1; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_9">
+    <path d="M 126 170.64
+Q 126 182.52 126 192.890654
+" clip-path="url(#pb3693d2137)" style="fill: none; stroke: #536875; stroke-width: 1.35; stroke-linecap: round"/>
+    <path d="M 128.4 188.090654
+L 126 192.890654
+L 123.6 188.090654
+z
+" clip-path="url(#pb3693d2137)" style="fill: #536875; stroke: #536875; stroke-width: 1.35; stroke-linecap: round"/>
+   </g>
+   <g id="patch_10">
+    <path d="M 360 170.64
+Q 360 182.52 360 192.890654
+" clip-path="url(#pb3693d2137)" style="fill: none; stroke: #536875; stroke-width: 1.35; stroke-linecap: round"/>
+    <path d="M 362.4 188.090654
+L 360 192.890654
+L 357.6 188.090654
+z
+" clip-path="url(#pb3693d2137)" style="fill: #536875; stroke: #536875; stroke-width: 1.35; stroke-linecap: round"/>
+   </g>
+   <g id="patch_11">
+    <path d="M 594 170.64
+Q 594 182.52 594 192.890654
+" clip-path="url(#pb3693d2137)" style="fill: none; stroke: #536875; stroke-width: 1.35; stroke-linecap: round"/>
+    <path d="M 596.4 188.090654
+L 594 192.890654
+L 591.6 188.090654
+z
+" clip-path="url(#pb3693d2137)" style="fill: #536875; stroke: #536875; stroke-width: 1.35; stroke-linecap: round"/>
+   </g>
+   <g id="patch_12">
+    <path d="M 23.04 196.56
+L 228.96 196.56
+Q 234.72 196.56 234.72 202.32
+L 234.72 334.08
+Q 234.72 339.84 228.96 339.84
+L 23.04 339.84
+Q 17.28 339.84 17.28 334.08
+L 17.28 202.32
+Q 17.28 196.56 23.04 196.56
+z
+" clip-path="url(#pb3693d2137)" style="fill: #ecf6f3; stroke: #8db9ae; stroke-width: 1.1; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_13">
+    <path d="M 257.04 196.56
+L 462.96 196.56
+Q 468.72 196.56 468.72 202.32
+L 468.72 334.08
+Q 468.72 339.84 462.96 339.84
+L 257.04 339.84
+Q 251.28 339.84 251.28 334.08
+L 251.28 202.32
+Q 251.28 196.56 257.04 196.56
+z
+" clip-path="url(#pb3693d2137)" style="fill: #edf2fa; stroke: #99b0ce; stroke-width: 1.1; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_14">
+    <path d="M 491.04 196.56
+L 696.96 196.56
+Q 702.72 196.56 702.72 202.32
+L 702.72 334.08
+Q 702.72 339.84 696.96 339.84
+L 491.04 339.84
+Q 485.28 339.84 485.28 334.08
+L 485.28 202.32
+Q 485.28 196.56 491.04 196.56
+z
+" clip-path="url(#pb3693d2137)" style="fill: #faf1e8; stroke: #c9ae90; stroke-width: 1.1; stroke-linejoin: miter"/>
+   </g>
+   <g id="line2d_1">
+    <path d="M 28.8 301.68
+L 223.2 301.68
+" clip-path="url(#pb3693d2137)" style="fill: none; stroke: #8db9ae; stroke-width: 0.8; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_2">
+    <path d="M 262.8 301.68
+L 457.2 301.68
+" clip-path="url(#pb3693d2137)" style="fill: none; stroke: #99b0ce; stroke-width: 0.8; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_3">
+    <path d="M 496.8 301.68
+L 691.2 301.68
+" clip-path="url(#pb3693d2137)" style="fill: none; stroke: #c9ae90; stroke-width: 0.8; stroke-linecap: square"/>
+   </g>
+   <g id="text_1">
+    <text style="font-weight: 700; font-size: 20px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #172b3b" x="17.28" y="26.796094" transform="rotate(-0 17.28 26.796094)">ThinkEnough inference</text>
+   </g>
+   <g id="text_2">
+    <text style="font-size: 12.1px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #3e5262" x="17.28" y="46.343637" transform="rotate(-0 17.28 46.343637)">A single frozen Qwen3.5-9B runs the router and the selected solver.</text>
+   </g>
+   <g id="text_3">
+    <text style="font-weight: 700; font-size: 14.4px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #172b3b" x="29.52" y="84.381188" transform="rotate(-0 29.52 84.381188)">Question</text>
+   </g>
+   <g id="text_4">
+    <text style="font-size: 11.6px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #3e5262" x="29.52" y="102.373734" transform="rotate(-0 29.52 102.373734)">Original user text</text>
+   </g>
+   <g id="text_5">
+    <text style="font-weight: 700; font-size: 14.4px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #172b3b" x="210.96" y="84.381188" transform="rotate(-0 210.96 84.381188)">Zero-shot router</text>
+   </g>
+   <g id="text_6">
+    <text style="font-size: 11.6px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #3e5262" x="210.96" y="102.373281" transform="rotate(-0 210.96 102.373281)">Returns I, R, P or G</text>
+   </g>
+   <g id="text_7">
+    <text style="font-weight: 700; font-size: 14.4px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #172b3b" x="442.8" y="84.381188" transform="rotate(-0 442.8 84.381188)">Scene inputs</text>
+   </g>
+   <g id="text_8">
+    <text style="font-size: 11.4px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #3e5262" x="442.8" y="102.321773" transform="rotate(-0 442.8 102.321773)">Object list, top-down image, video frames</text>
+   </g>
+   <g id="text_9">
+    <text style="font-weight: 700; font-size: 13.5px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #172b3b" x="31.68" y="156.867363" transform="rotate(-0 31.68 156.867363)">Run the selected solver with the question and scene</text>
+   </g>
+   <g id="text_10">
+    <text style="font-weight: 700; font-size: 13.2px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #185d50" x="28.8" y="218.709422" transform="rotate(-0 28.8 218.709422)">I   Object identification</text>
+   </g>
+   <g id="text_11">
+    <text style="font-size: 11px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #172b3b" x="28.8" y="246.217852" transform="rotate(-0 28.8 246.217852)">Four short drafts with shuffled IDs</text>
+   </g>
+   <g id="text_12">
+    <text style="font-size: 11px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #172b3b" x="28.8" y="264.937852" transform="rotate(-0 28.8 264.937852)">Vote over overlapping boxes</text>
+   </g>
+   <g id="text_13">
+    <text style="font-size: 11px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #172b3b" x="28.8" y="283.657852" transform="rotate(-0 28.8 283.657852)">Check landmark evidence</text>
+   </g>
+   <g id="text_14">
+    <text style="font-weight: 700; font-size: 13.4px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #185d50" x="28.8" y="325.321383" transform="rotate(-0 28.8 325.321383)">Object ID</text>
+   </g>
+   <g id="text_15">
+    <text style="font-weight: 700; font-size: 13.2px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #2a5180" x="262.8" y="218.709422" transform="rotate(-0 262.8 218.709422)">R   Relationship</text>
+   </g>
+   <g id="text_16">
+    <text style="font-size: 11px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #172b3b" x="262.8" y="246.217852" transform="rotate(-0 262.8 246.217852)">Predict direction of A relative to B</text>
+   </g>
+   <g id="text_17">
+    <text style="font-size: 11px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #172b3b" x="262.8" y="264.937852" transform="rotate(-0 262.8 264.937852)">Compute distance from A and B</text>
+   </g>
+   <g id="text_18">
+    <text style="font-size: 11px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #172b3b" x="262.8" y="283.657852" transform="rotate(-0 262.8 283.657852)">Combine both in one sentence</text>
+   </g>
+   <g id="text_19">
+    <text style="font-weight: 700; font-size: 13.4px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #2a5180" x="262.8" y="325.321383" transform="rotate(-0 262.8 325.321383)">Distance and direction</text>
+   </g>
+   <g id="text_20">
+    <text style="font-weight: 700; font-size: 13.2px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #804c21" x="496.8" y="218.709422" transform="rotate(-0 496.8 218.709422)">P / G   Planning or general</text>
+   </g>
+   <g id="text_21">
+    <text style="font-size: 11px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #172b3b" x="496.8" y="246.217852" transform="rotate(-0 496.8 246.217852)">Read the task and scene together</text>
+   </g>
+   <g id="text_22">
+    <text style="font-size: 11px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #172b3b" x="496.8" y="264.937852" transform="rotate(-0 496.8 264.937852)">Generate a full chain of thought</text>
+   </g>
+   <g id="text_23">
+    <text style="font-size: 11px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #172b3b" x="496.8" y="283.657852" transform="rotate(-0 496.8 283.657852)">Return the final response</text>
+   </g>
+   <g id="text_24">
+    <text style="font-weight: 700; font-size: 13.4px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #804c21" x="496.8" y="325.320859" transform="rotate(-0 496.8 325.320859)">Free-text answer</text>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="pb3693d2137">
+   <rect x="0" y="0" width="720" height="361.44"/>
+  </clipPath>
+ </defs>
+</svg>
