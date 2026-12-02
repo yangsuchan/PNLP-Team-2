@@ -66,24 +66,14 @@ Use Python 3.10 or later in a CUDA environment with compatible PyTorch and torch
 python -m pip install -e . 'transformers==5.10.2' accelerate huggingface_hub opencv-python-headless
 ```
 
-**Try the text-only example.** The bundled question asks about a chair at `[0, 0, 0.5]` and a table at `[3, 4, 0.5]`. The repository example selects `relationship` and returns a distance of **5.00 meters**. The direction words come from the model. [Example input](examples/two_objects.jsonl)
+The bundled text-only question asks how far a chair at `[0, 0, 0.5]` is from a table at `[3, 4, 0.5]` and where the chair sits relative to the table. [Example input](examples/two_objects.jsonl)
 
 ```bash
 python scripts/run_mixed_answers.py infer --input examples/two_objects.jsonl --output outputs/demo
 cat outputs/demo/two_objects.json
 ```
 
-**Try a multimodal SCoT question.** The first command selects an example and prepares its images, frames and object list. The second runs the same question-only router and solver used above. The task filter applies during data preparation.
-
-```bash
-python scripts/build_scot_inputs.py --tasks relationship_analysis --per-task 1 \
-  --split final --distance-only --image-dir data/raw/scene_images \
-  --video-dir data/raw/frames_2fps --out data/processed/example.jsonl
-python scripts/run_mixed_answers.py infer \
-  --input data/processed/example.jsonl --output outputs/example
-```
-
-The CLI writes one JSON file per question. Read `gate.intent` for the classified intent, `gate.route` for the path actually executed, and `output.answer` for the response. Sum `gate.tokens` and `output.tokens` for the generated-token cost of a routed answer.
+In the output JSON, `gate.route` should be `relationship` and `output.answer` should give a distance of **5.00 meters**. The model supplies the direction. For the total generated-token count, add `gate.tokens` and `output.tokens`.
 
 ## Repository guide
 
